@@ -40,6 +40,8 @@ public final class ManualClock: Clock, Sendable {
         var observers: [UUID: Observer] = [:]
     }
 
+    /// Continuations are always resumed after this lock is released. The runtime calls cancellation handlers while
+    /// holding a task's internal lock, and resuming takes that same lock, so resuming under `state` can deadlock.
     private let state = Mutex(State())
 
     public init() {}
@@ -59,40 +61,49 @@ public final class ManualClock: Clock, Sendable {
         let id = UUID()
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                var immediate: Result<Void, any Error>?
+                var ready: [UUID: Observer] = [:]
                 state.withLock { state in
                     if Task.isCancelled {
-                        continuation.resume(throwing: CancellationError())
+                        immediate = .failure(CancellationError())
                     } else if deadline <= state.now {
-                        continuation.resume()
+                        immediate = .success(())
                     } else {
                         state.sleepers[id] = Sleeper(deadline: deadline, continuation: continuation)
-                        let ready = state.observers.filter { $0.value.count <= state.sleepers.count }
-                        for (key, observer) in ready {
+                        ready = state.observers.filter { $0.value.count <= state.sleepers.count }
+                        for key in ready.keys {
                             state.observers.removeValue(forKey: key)
-                            observer.continuation.resume()
                         }
                     }
                 }
+                if let immediate {
+                    continuation.resume(with: immediate)
+                }
+                for observer in ready.values {
+                    observer.continuation.resume()
+                }
             }
         } onCancel: {
-            self.state.withLock { state in
-                state.sleepers.removeValue(forKey: id)?.continuation.resume(throwing: CancellationError())
-            }
+            let sleeper = self.state.withLock { $0.sleepers.removeValue(forKey: id) }
+            sleeper?.continuation.resume(throwing: CancellationError())
         }
         try Task.checkCancellation()
     }
 
-    /// Advances monotonically and resumes sleepers whose deadlines have passed.
+    /// Advances monotonically and resumes sleepers whose deadlines have passed, earliest deadline first.
     /// Does not wait for resumed tasks to finish or register their next sleep.
     public func advance(by duration: Swift.Duration) {
         precondition(duration >= .zero, "A clock cannot advance backwards")
-        state.withLock { state in
+        let ready = state.withLock { state in
             state.now = state.now.advanced(by: duration)
             let ready = state.sleepers.filter { $0.value.deadline <= state.now }
-            for (key, sleeper) in ready {
+            for key in ready.keys {
                 state.sleepers.removeValue(forKey: key)
-                sleeper.continuation.resume()
             }
+            return ready.values.sorted { $0.deadline < $1.deadline }
+        }
+        for sleeper in ready {
+            sleeper.continuation.resume()
         }
     }
 
@@ -102,20 +113,23 @@ public final class ManualClock: Clock, Sendable {
         let id = UUID()
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                var immediate: Result<Void, any Error>?
                 state.withLock { state in
                     if Task.isCancelled {
-                        continuation.resume(throwing: CancellationError())
+                        immediate = .failure(CancellationError())
                     } else if state.sleepers.count >= count {
-                        continuation.resume()
+                        immediate = .success(())
                     } else {
                         state.observers[id] = Observer(count: count, continuation: continuation)
                     }
                 }
+                if let immediate {
+                    continuation.resume(with: immediate)
+                }
             }
         } onCancel: {
-            self.state.withLock { state in
-                state.observers.removeValue(forKey: id)?.continuation.resume(throwing: CancellationError())
-            }
+            let observer = self.state.withLock { $0.observers.removeValue(forKey: id) }
+            observer?.continuation.resume(throwing: CancellationError())
         }
         try Task.checkCancellation()
     }

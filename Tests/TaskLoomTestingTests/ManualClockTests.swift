@@ -34,6 +34,25 @@ struct ManualClockTests {
         await #expect(throws: CancellationError.self) { try await observer.value }
     }
 
+    /// Resuming sleepers under the clock's lock used to deadlock against cancellation within a few dozen rounds.
+    @Test(.timeLimit(.minutes(1))) func advancingWhileCancellingDoesNotDeadlock() async throws {
+        for _ in 0 ..< 1000 {
+            let clock = ManualClock()
+            let sleepers = (0 ..< 8).map { _ in Task { try? await clock.sleep(for: .seconds(1)) } }
+            try await clock.waitUntilSleeping(count: 8)
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { clock.advance(by: .seconds(1)) }
+                for sleeper in sleepers {
+                    group.addTask { sleeper.cancel() }
+                }
+            }
+            for sleeper in sleepers {
+                await sleeper.value
+            }
+            #expect(clock.sleepingCount == 0)
+        }
+    }
+
     @Test @MainActor func delayedTaskUsesClock() async throws {
         let clock = ManualClock()
         var called = false

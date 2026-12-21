@@ -6,6 +6,10 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 
 Contains breaking changes, so the next release must be 2.0.0.
 
+### Fixed
+
+- Fixed a deadlock in `ManualClock` when a sleeping task was cancelled while another thread advanced the clock. `advance(by:)` now also resumes sleepers in deadline order.
+
 ## 1.1.0 - 2026-10-31
 
 This release contains breaking changes that should have shipped as a new major version. If you depend on `from: "1.0.0"` and are not ready to migrate, pin `.upToNextMinor(from: "1.0.1")`.
