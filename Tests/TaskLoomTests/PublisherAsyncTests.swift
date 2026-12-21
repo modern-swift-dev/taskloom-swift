@@ -114,6 +114,25 @@
             }
         }
 
+        // MARK: - Schedulers
+
+        @Test func receiveOnHelpersPreserveOrder() async {
+            let source = (0 ..< 2000).publisher
+            let expected = Array(0 ..< 2000)
+            for await values in source.receiveOnBackground().collect().values {
+                #expect(values == expected)
+            }
+            for await values in source.receiveOnLow().collect().values {
+                #expect(values == expected)
+            }
+            for await values in source.receiveOnNormal().collect().values {
+                #expect(values == expected)
+            }
+            for await values in source.receiveOnHigh().collect().values {
+                #expect(values == expected)
+            }
+        }
+
         // MARK: - Future.asynchronous()
 
         @Test

@@ -16,7 +16,7 @@ To read values from an asynchronous publisher, use its `values` sequence directl
 
 Task cancellation can be stored with other Combine subscriptions through `eraseToAnyCancellable()`. Releasing the token requests cancellation of the wrapped task; the task still needs to cooperate. Task-group lifetimes remain scoped to their task-group closure: do not retain a group or its cancellation wrapper beyond that scope.
 
-Scheduler helpers such as `receiveOnMain()` select a Dispatch queue. Scheduler selection does not provide a compiler-checked main-actor guarantee. Use an explicit actor hop when crossing into actor-isolated code.
+Scheduler helpers such as `receiveOnMain()` select a Dispatch queue. Helpers other than the main-queue ones create a serial queue with the named quality of service, so values arrive in order. Scheduler selection does not provide a compiler-checked main-actor guarantee. Use an explicit actor hop when crossing into actor-isolated code.
 
 `Notification.Name` conveniences include posting through `NotificationCenter.default` and creating a publisher on Combine platforms. These preserve NotificationCenter's delivery behavior; they do not add actor isolation or automatically move notifications to another queue.
 
