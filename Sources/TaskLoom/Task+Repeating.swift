@@ -4,7 +4,7 @@ import Logging
 /// Creates and runs a repeating task on the main actor
 /// - Parameters:
 ///   - priority: Task priority level (default: .low)
-///   - interval: Time in seconds to wait between iterations (default: 0)
+///   - interval: Time in seconds to wait before each iteration. Zero only yields between iterations.
 ///   - file: Source file where task is created (default: current file)
 ///   - functionName: Function where task is created (default: current function)
 ///   - line: Line number where task is created (default: current line)
@@ -12,7 +12,7 @@ import Logging
 /// - Returns: A Task handle that can be cancelled
 @discardableResult public func RepeatingTask(
     priority: TaskPriority = .low,
-    interval: TimeInterval = 0,
+    interval: TimeInterval,
     _ file: String = #file,
     _ functionName: String = #function,
     _ line: UInt = #line,
@@ -22,10 +22,11 @@ import Logging
 }
 
 /// Repeats a main-actor handler, waiting on the clock before each iteration.
+/// A zero interval yields instead, so other main-actor work still runs between iterations.
 /// Returns when the handler returns false, sleeping fails, or the task is cancelled.
 @discardableResult public func RepeatingTask<C: Clock>(
     priority: TaskPriority = .low,
-    interval: Duration = .zero,
+    interval: Duration,
     clock: C,
     _ file: String = #file,
     _ functionName: String = #function,
@@ -37,6 +38,8 @@ import Logging
             while !Task.isCancelled {
                 if interval > .zero {
                     try await clock.sleep(for: interval)
+                } else {
+                    await Task.yield()
                 }
                 try Task.checkCancellation()
                 if !(await handler()) {

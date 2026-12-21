@@ -130,6 +130,19 @@ private actor RepeatingTaskTracker {
         #expect(elapsed < 0.5) // Should complete quickly with zero interval
     }
 
+    @Test @MainActor func zeroIntervalLetsOtherMainActorWorkRun() async {
+        var otherWorkRan = false
+        var iterations = 0
+        let task = RepeatingTask(interval: 0) {
+            iterations += 1
+            return !otherWorkRan && iterations < 1_000_000
+        }
+        let other = Task { otherWorkRan = true }
+        await task.value
+        #expect(iterations < 1_000_000)
+        await other.value
+    }
+
     // MARK: - Cancellation
 
     @Test func repeatingTaskCanBeCancelled() async {
@@ -203,7 +216,7 @@ private actor RepeatingTaskTracker {
         // RepeatingTask defaults to .low priority per implementation
         let tracker = RepeatingTaskTracker(maxExecutions: 1)
 
-        let task = RepeatingTask {
+        let task = RepeatingTask(interval: 0) {
             await tracker.recordExecution()
         }
 
@@ -229,7 +242,7 @@ private actor RepeatingTaskTracker {
     // MARK: - Return Type
 
     @Test func repeatingTaskReturnsNonThrowingTask() async {
-        let task = RepeatingTask {
+        let task = RepeatingTask(interval: 0) {
             false // Execute once
         }
 

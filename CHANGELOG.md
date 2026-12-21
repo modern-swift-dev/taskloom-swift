@@ -6,11 +6,16 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 
 Contains breaking changes, so the next release must be 2.0.0.
 
+### Breaking
+
+- `RepeatingTask` no longer defaults `interval` to zero, which made it easy to start a busy loop by accident. Pass the interval explicitly, for example `RepeatingTask(interval: 0) { ... }` for the old behavior.
+
 ### Fixed
 
 - Fixed a deadlock in `ManualClock` when a sleeping task was cancelled while another thread advanced the clock. `advance(by:)` now also resumes sleepers in deadline order.
 - Fixed exponential backoff at high attempt numbers. Around the 63rd retry the delay overflowed before `max` was applied, which removed the delay or crashed. It now stays at `max`.
 - Fixed `RateLimiter` starting more than `burst` waiters at once after a late wake-up, such as after device sleep. Time that passes while callers are queued no longer accrues more than `burst` tokens.
+- Fixed `RepeatingTask` blocking the main actor when its interval was zero and its handler never suspended. It now yields between iterations.
 
 ## 1.1.0 - 2026-10-31
 

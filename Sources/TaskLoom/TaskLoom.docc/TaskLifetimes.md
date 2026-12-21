@@ -4,7 +4,7 @@ Keep ownership explicit when creating and retaining asynchronous work.
 
 ## Main-actor helpers
 
-`UITask` starts a main-actor task. `DelayedTask` waits before invoking a main-actor handler. `RepeatingTask` waits between iterations and continues while its handler returns `true`; returning `false` ends the loop. All return a Swift task handle that the owner can retain and cancel.
+`UITask` starts a main-actor task. `DelayedTask` waits before invoking a main-actor handler. `RepeatingTask` waits between iterations and continues while its handler returns `true`; returning `false` ends the loop. The interval is required; with a zero interval it only yields between iterations, which keeps the main actor responsive but busy. All return a Swift task handle that the owner can retain and cancel.
 
 These helpers create unstructured tasks. Their lifetime is not automatically tied to the calling function or view. Avoid unintended strong captures in long-lived closures. Cancellation cannot forcibly stop a handler that has already begun.
 
