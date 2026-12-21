@@ -47,6 +47,10 @@ public actor SingleFlight<Key: Hashable & Sendable, Value: Sendable> {
     /// If a flight for `key` is already running, `operation` is not called and this
     /// caller waits for that flight's value or error.
     ///
+    /// A flight starts with the priority of the caller that started it. On Linux and on Apple
+    /// platforms version 26 and later, a higher-priority caller that joins raises it. On earlier
+    /// versions the flight keeps its original priority.
+    ///
     /// Cancelling a caller makes it throw `CancellationError` immediately without
     /// affecting other callers. The flight's work is cancelled only once every
     /// waiting caller has cancelled; the key is then cleared so the next call starts
@@ -91,6 +95,9 @@ public actor SingleFlight<Key: Hashable & Sendable, Value: Sendable> {
                 """
             )
             flights[key]?.waiters[waiterID] = continuation
+            if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+                flight.task.escalatePriority(to: Task.currentPriority)
+            }
             return
         }
         let flightID = UUID()

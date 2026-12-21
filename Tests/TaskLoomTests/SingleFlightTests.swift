@@ -177,6 +177,26 @@ import Testing
         #expect(await flight.waiterCount(for: "a") == nil)
     }
 
+    @Test func higherPriorityCallerRaisesTheFlightsPriority() async throws {
+        guard #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) else {
+            return
+        }
+        let flight = SingleFlight<String, TaskPriority>()
+        let release = TestSignal()
+        let low = Task(priority: .background) {
+            try await flight.run(key: "a") {
+                await release.wait()
+                return Task.currentPriority
+            }
+        }
+        try await waitUntil { await flight.waiterCount(for: "a") == 1 }
+        let high = Task(priority: .high) { try await flight.run(key: "a") { .background } }
+        try await waitUntil { await flight.waiterCount(for: "a") == 2 }
+        await release.signal()
+        #expect(try await high.value >= .high)
+        _ = try await low.value
+    }
+
     @Test func operationMayRunADifferentKey() async throws {
         let flight = SingleFlight<String, Int>()
         let value = try await flight.run(key: "a") {
