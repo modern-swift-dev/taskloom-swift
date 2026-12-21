@@ -133,6 +133,24 @@ struct DeadlineTimeoutTests {
         #expect(clock.sleepingCount == 0)
     }
 
+    @Test func cancellingTheCallerReturnsTheTasksOwnResult() async throws {
+        let clock = ManualClock()
+        let task = Task {
+            await AsyncTask {
+                try? await clock.sleep(for: .seconds(100))
+                // Outlast the cancelled timer, so its completion is always seen first.
+                for _ in 0 ..< 100 {
+                    await Task.yield()
+                }
+                return 42
+            }.timeout(.seconds(5), clock: clock, default: 0).execute()
+        }
+        try await clock.waitUntilSleeping(count: 2)
+        task.cancel()
+        #expect(await task.value == 42)
+        #expect(clock.now.offset == .zero)
+    }
+
     @Test func taskReturnsDefaultWhenDeadlineAlreadyPassed() async {
         let clock = ManualClock()
         clock.advance(by: .seconds(10))

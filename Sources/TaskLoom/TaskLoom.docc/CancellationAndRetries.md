@@ -36,7 +36,7 @@ let posts = try await fetchPosts(user).timeout(until: deadline).execute()
 
 A deadline that has already passed times out immediately, without starting the work.
 
-``AsyncTask`` expresses timeouts with a default value. It also accepts a deadline with `timeout(until:default:)`. It cannot throw `CancellationError` to its caller. Converting an operation with `toTask(default:)` also turns all errors, including cancellation, into the supplied default.
+``AsyncTask`` expresses timeouts with a default value. It also accepts a deadline with `timeout(until:default:)`. The default is returned only when the deadline is reached; if the caller is cancelled first, the task is cancelled and its own result is returned. It cannot throw `CancellationError` to its caller. Converting an operation with `toTask(default:)` also turns all errors, including cancellation, into the supplied default.
 
 ## Races and fallback
 

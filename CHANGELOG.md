@@ -22,6 +22,7 @@ Contains breaking changes, so the next release must be 2.0.0.
 - Fixed `RateLimiter` starting more than `burst` waiters at once after a late wake-up, such as after device sleep. Time that passes while callers are queued no longer accrues more than `burst` tokens.
 - Fixed `RepeatingTask` blocking the main actor when its interval was zero and its handler never suspended. It now yields between iterations.
 - Fixed `receiveOnBackground()`, `receiveOnLow()`, `receiveOnNormal()`, and `receiveOnHigh()` delivering values out of order. These and the matching `subscribeOn` helpers now use a serial queue at the same quality of service.
+- Fixed `AsyncTask.timeout` returning its default when the caller was cancelled before the deadline. It now returns the task's own result.
 
 ## 1.1.0 - 2026-10-31
 
