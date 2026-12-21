@@ -9,6 +9,7 @@ Contains breaking changes, so the next release must be 2.0.0.
 ### Fixed
 
 - Fixed a deadlock in `ManualClock` when a sleeping task was cancelled while another thread advanced the clock. `advance(by:)` now also resumes sleepers in deadline order.
+- Fixed exponential backoff at high attempt numbers. Around the 63rd retry the delay overflowed before `max` was applied, which removed the delay or crashed. It now stays at `max`.
 
 ## 1.1.0 - 2026-10-31
 

@@ -30,14 +30,14 @@ public enum BackoffStrategy: Sendable {
                 return base * (attempt + 1)
 
             case let .exponential(base, max):
-                let delay = base * (1 << attempt) // 2^attempt
+                let delay = base.doubled(times: attempt)
                 if let max {
                     return min(delay, max)
                 }
                 return delay
 
             case let .exponentialWithJitter(base, max):
-                let baseDelay = base * (1 << attempt)
+                let baseDelay = base.doubled(times: attempt)
                 let cappedDelay = max.map { min(baseDelay, $0) } ?? baseDelay
                 // Add random jitter between 0% and 100% of the delay
                 let jitterFactor = Double.random(in: 0.0 ... 1.0)
@@ -77,22 +77,23 @@ public extension BackoffStrategy {
     }
 }
 
-// MARK: - Duration Multiplication
+// MARK: - Duration Arithmetic
 
 private extension Duration {
+    /// The longest delay a strategy produces. Its whole seconds still fit in `Duration.components`.
+    static let longestDelay = Duration.seconds(Int64.max)
+
+    /// Returns this duration doubled `exponent` times, saturating instead of overflowing.
+    func doubled(times exponent: Int) -> Duration {
+        self * (1 << Swift.min(exponent, Int.bitWidth - 2))
+    }
+
     static func * (lhs: Duration, rhs: Int) -> Duration {
-        let (seconds, attoseconds) = lhs.components
-        let totalAttoseconds = Int128(seconds) * 1_000_000_000_000_000_000 + Int128(attoseconds)
-        let multiplied = totalAttoseconds * Int128(rhs)
-        let newSeconds = multiplied / 1_000_000_000_000_000_000
-        let newAttoseconds = multiplied % 1_000_000_000_000_000_000
-        return Duration(secondsComponent: Int64(newSeconds), attosecondsComponent: Int64(newAttoseconds))
+        let (product, overflow) = lhs.attoseconds.multipliedReportingOverflow(by: Int128(rhs))
+        return overflow ? longestDelay : min(Duration(attoseconds: product), longestDelay)
     }
 
     static func * (lhs: Duration, rhs: Double) -> Duration {
-        let (seconds, attoseconds) = lhs.components
-        let totalNanoseconds = Double(seconds) * 1_000_000_000 + Double(attoseconds) / 1_000_000_000
-        let multiplied = totalNanoseconds * rhs
-        return .nanoseconds(Int64(multiplied))
+        Duration(attoseconds: Int128(Double(lhs.attoseconds) * rhs))
     }
 }

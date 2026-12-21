@@ -59,6 +59,20 @@ import Testing
         #expect(strategy.delay(for: 10) == .milliseconds(500)) // Still capped
     }
 
+    @Test(arguments: [61, 62, 63, 64, 1000, Int.max])
+    func exponentialStaysAtCapForHighAttempts(attempt: Int) {
+        #expect(BackoffStrategy.exponential(base: .seconds(1), max: .seconds(30)).delay(for: attempt) == .seconds(30))
+        #expect(BackoffStrategy.exponential(base: .seconds(3600), max: .seconds(7200)).delay(for: attempt) == .seconds(7200))
+        let jittered = BackoffStrategy.exponentialWithJitter(base: .seconds(2), max: .seconds(30)).delay(for: attempt)
+        #expect(jittered >= .zero)
+        #expect(jittered <= .seconds(30))
+    }
+
+    @Test func uncappedExponentialSaturatesInsteadOfOverflowing() {
+        #expect(BackoffStrategy.exponential(base: .seconds(3600)).delay(for: 1000) == .seconds(Int64.max))
+        #expect(BackoffStrategy.exponentialWithJitter(base: .seconds(3600)).delay(for: 1000) >= .zero)
+    }
+
     // MARK: - Exponential With Jitter
 
     @Test func exponentialWithJitterIsWithinBounds() {
