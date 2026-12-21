@@ -14,6 +14,7 @@ Contains breaking changes, so the next release must be 2.0.0.
 
 - `SingleFlight` stops with a precondition failure when an operation calls `run(key:_:)` for its own flight's key. Previously that call never returned and could not be cancelled.
 - A higher-priority caller that joins a `SingleFlight` now raises the flight's priority, on Linux and on Apple platforms version 26 and later.
+- The publisher returned by `Future.asynchronous` now cancels its work once every subscriber has cancelled. Previously the work always ran to completion. If you rely on that, keep a subscription alive or start the work in your own `Task`.
 
 ### Fixed
 

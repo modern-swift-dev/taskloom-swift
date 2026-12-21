@@ -205,6 +205,45 @@
 
             #expect(result == "async result")
         }
+
+        @Test(.timeLimit(.minutes(1)))
+        @MainActor func futureAsynchronousIsCancelledWithItsLastSubscriber() async {
+            let started = TestSignal()
+            let cancelled = TestSignal()
+            let publisher = Future<Int, Never>.asynchronous { () async -> Int in
+                await started.signal()
+                try? await Task.sleep(for: .seconds(3600))
+                if Task.isCancelled {
+                    await cancelled.signal()
+                }
+                return 1
+            }
+
+            let subscription = publisher.sink { _ in }
+            await started.wait()
+            subscription.cancel()
+            await cancelled.wait()
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        @MainActor func futureAsynchronousKeepsRunningForRemainingSubscribers() async {
+            let release = TestSignal()
+            let publisher = Future<Bool, Never>.asynchronous { () async -> Bool in
+                await release.wait()
+                return Task.isCancelled
+            }
+
+            let leaving = publisher.sink { _ in }
+            var remaining: AnyCancellable?
+            let wasCancelled = await withCheckedContinuation { continuation in
+                remaining = publisher.sink { continuation.resume(returning: $0) }
+                leaving.cancel()
+                Task { await release.signal() }
+            }
+
+            _ = remaining // Keep alive
+            #expect(!wasCancelled)
+        }
     }
 
 #endif
