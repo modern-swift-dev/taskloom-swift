@@ -176,6 +176,27 @@ import Testing
         #expect(try await joiner.value == 2)
         #expect(await flight.waiterCount(for: "a") == nil)
     }
+
+    @Test func operationMayRunADifferentKey() async throws {
+        let flight = SingleFlight<String, Int>()
+        let value = try await flight.run(key: "a") {
+            try await flight.run(key: "b") { 1 } + 1
+        }
+        #expect(value == 2)
+    }
+
+    #if os(macOS) || os(Linux)
+        @Test func joiningOwnFlightStopsWithPreconditionFailure() async {
+            await #expect(processExitsWith: .failure) {
+                let flight = SingleFlight<String, Int>()
+                _ = try? await flight.run(key: "a") {
+                    try await flight.run(key: "b") {
+                        try await flight.run(key: "a") { 1 }
+                    }
+                }
+            }
+        }
+    #endif
 }
 
 private struct Failure: Error, Equatable {

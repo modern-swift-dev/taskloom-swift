@@ -10,6 +10,10 @@ Contains breaking changes, so the next release must be 2.0.0.
 
 - `RepeatingTask` no longer defaults `interval` to zero, which made it easy to start a busy loop by accident. Pass the interval explicitly, for example `RepeatingTask(interval: 0) { ... }` for the old behavior.
 
+### Changed
+
+- `SingleFlight` stops with a precondition failure when an operation calls `run(key:_:)` for its own flight's key. Previously that call never returned and could not be cancelled.
+
 ### Fixed
 
 - Fixed a deadlock in `ManualClock` when a sleeping task was cancelled while another thread advanced the clock. `advance(by:)` now also resumes sleepers in deadline order.

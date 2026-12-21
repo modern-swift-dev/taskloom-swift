@@ -30,6 +30,8 @@ The first caller for a key starts a flight. Callers that arrive while it runs wa
 
 A cancelled waiter throws `CancellationError` immediately and stops waiting; the others keep waiting. The flight's work is cancelled only when every waiter has cancelled, and the key is then cleared so the next call starts fresh. The operation must cooperate with cancellation to stop promptly.
 
+An operation must not run the key of its own flight, directly or from an unstructured `Task` it creates: that call would wait for itself, so it stops with a precondition failure. Running a different key is fine.
+
 ## Deliver only the latest request
 
 Keep a `LatestTask` coordinator on the main actor:
