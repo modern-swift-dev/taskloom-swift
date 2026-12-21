@@ -14,7 +14,7 @@ To read values from an asynchronous publisher, use its `values` sequence directl
 
 `iterate` uses the publisher's asynchronous `values` sequence and stops when your handler returns `false`. `Future.asynchronous` starts its task when the future is created. Subscribers share its result, and the task is cancelled once every subscriber has cancelled.
 
-Task cancellation can be stored with other Combine subscriptions through `eraseToAnyCancellable()`. Releasing the token requests cancellation of the wrapped task; the task still needs to cooperate. Task-group lifetimes remain scoped to their task-group closure: do not retain a group or its cancellation wrapper beyond that scope.
+Task cancellation can be stored with other Combine subscriptions through `eraseToAnyCancellable()`. Releasing the token requests cancellation of the wrapped task; the task still needs to cooperate. Task groups have no such token, because it could outlive the group; call `cancelAll()` inside the group's closure instead.
 
 Scheduler helpers such as `receiveOnMain()` select a Dispatch queue. Helpers other than the main-queue ones create a serial queue with the named quality of service, so values arrive in order. Scheduler selection does not provide a compiler-checked main-actor guarantee. Use an explicit actor hop when crossing into actor-isolated code.
 

@@ -162,65 +162,6 @@
             }
         }
 
-        // MARK: - TaskGroup Cancellable
-
-        @Test func taskGroupConformsToCancellable() async {
-            // Verify TaskGroup has cancel() method that calls cancelAll()
-            await withTaskGroup(of: Void.self) { group in
-                group.addTask {
-                    try? await Task.sleep(for: .milliseconds(100))
-                }
-
-                // Cancel using Cancellable conformance
-                let cancellable: Cancellable = group
-                cancellable.cancel()
-
-                // Verify the group was cancelled
-                #expect(group.isCancelled)
-            }
-        }
-
-        @Test func taskGroupEraseToAnyCancellable() async {
-            await withTaskGroup(of: Void.self) { group in
-                group.addTask {
-                    try? await Task.sleep(for: .milliseconds(100))
-                }
-
-                let anyCancellable = group.eraseToAnyCancellable()
-                anyCancellable.cancel()
-
-                #expect(group.isCancelled)
-            }
-        }
-
-        // MARK: - ThrowingTaskGroup Cancellable
-
-        @Test func throwingTaskGroupConformsToCancellable() async {
-            await withThrowingTaskGroup(of: Void.self) { group in
-                group.addTask {
-                    try await Task.sleep(for: .milliseconds(100))
-                }
-
-                let cancellable: Cancellable = group
-                cancellable.cancel()
-
-                #expect(group.isCancelled)
-            }
-        }
-
-        @Test func throwingTaskGroupEraseToAnyCancellable() async {
-            await withThrowingTaskGroup(of: Void.self) { group in
-                group.addTask {
-                    try await Task.sleep(for: .milliseconds(100))
-                }
-
-                let anyCancellable = group.eraseToAnyCancellable()
-                anyCancellable.cancel()
-
-                #expect(group.isCancelled)
-            }
-        }
-
         // MARK: - Integration with Combine patterns
 
         @Test func taskCancellationIntegrationWithCombine() async {
