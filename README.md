@@ -4,17 +4,17 @@ Composable task orchestration for Swift concurrency, with Combine bridges and GC
 
 TaskLoom extracts the asynchronous utilities from SwiftLibs into a standalone Swift package. It includes lazy operations, retries and backoff, cooperative timeouts, concurrency limits, main-actor task helpers, and publisher interoperability.
 
-This repository is preparing its first release. The API may change before 1.0.
+TaskLoom follows [Semantic Versioning](https://semver.org). See the [changelog](CHANGELOG.md) for breaking changes and their replacements.
 
 ## Installation
 
 Add the package to your `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/modern-swift-dev/taskloom-swift.git", branch: "main")
+.package(url: "https://github.com/modern-swift-dev/taskloom-swift.git", from: "1.1.0")
 ```
 
-Then add `.product(name: "TaskLoom", package: "taskloom-swift")` to your target dependencies and `import TaskLoom`. Until a release is tagged, pin a commit for reproducible production builds.
+Then add `.product(name: "TaskLoom", package: "taskloom-swift")` to your target dependencies and `import TaskLoom`.
 
 ## A first operation
 

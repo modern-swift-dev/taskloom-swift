@@ -3,7 +3,7 @@ title: "Composable task orchestration \u00b7 TaskLoom"
 description: "Composable task orchestration for Swift concurrency, with Combine and Dispatch utilities."
 ---
 
-Swift 6.3 · Open source · Prerelease
+Swift 6.3 · Open source
 
 # Give asynchronous work
 a little structure.
@@ -37,12 +37,12 @@ Concurrency limits and main-actor task helpers make task ownership explicit.
 
 ## Bridge your code
 
-Combine iteration and scheduler helpers, cancellation tokens, serial main-actor work, and Dispatch conveniences.
+Combine iteration and scheduler helpers, cancellation tokens, and Dispatch conveniences.
 
 ## Cancellation stays cooperative
 
 A timeout requests cancellation; task groups wait for their children to finish. Operations should use cancellation-aware suspension points and checks. Read the [cancellation guide](/docs/taskloom-swift/api/taskloom/documentation/taskloom/cancellationandretries/) before composing policies.
 
-## Ready to explore, preparing to release
+## Ready to use
 
-Install from the main branch while the first release is being prepared. The API is still evolving. The concurrency core supports Apple platforms and Linux; Combine utilities and the serial queue require Combine.
+Install a tagged release with Swift Package Manager. The concurrency core, including the serial queue, supports Apple platforms and Linux; Combine utilities require Combine.

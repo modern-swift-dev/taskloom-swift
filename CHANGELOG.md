@@ -1,8 +1,14 @@
 # Changelog
 
-All notable changes to TaskLoom are documented here. Before 1.0, minor releases may contain breaking changes; each is listed under **Breaking** with its replacement. Decisions behind breaking changes are recorded in [`docs/adr/`](docs/adr/).
+All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic Versioning](https://semver.org): breaking changes ship only in major releases, with 1.1.0 as the one exception noted below. Each is listed under **Breaking** with its replacement. Decisions behind breaking changes are recorded in [`docs/adr/`](docs/adr/).
 
 ## Unreleased
+
+Contains breaking changes, so the next release must be 2.0.0.
+
+## 1.1.0 - 2026-10-31
+
+This release contains breaking changes that should have shipped as a new major version. If you depend on `from: "1.0.0"` and are not ready to migrate, pin `.upToNextMinor(from: "1.0.1")`.
 
 ### Breaking
 

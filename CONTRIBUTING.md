@@ -1,6 +1,6 @@
 # Contributing to TaskLoom
 
-TaskLoom is preparing its first public release. Bug reports should include the Swift/Xcode version, platform, a minimal reproduction, and the expected cancellation or scheduling behavior.
+Bug reports should include the Swift/Xcode version, platform, a minimal reproduction, and the expected cancellation or scheduling behavior.
 
 ## Development
 
