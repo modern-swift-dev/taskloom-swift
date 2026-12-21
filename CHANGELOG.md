@@ -10,6 +10,7 @@ Contains breaking changes, so the next release must be 2.0.0.
 
 - Fixed a deadlock in `ManualClock` when a sleeping task was cancelled while another thread advanced the clock. `advance(by:)` now also resumes sleepers in deadline order.
 - Fixed exponential backoff at high attempt numbers. Around the 63rd retry the delay overflowed before `max` was applied, which removed the delay or crashed. It now stays at `max`.
+- Fixed `RateLimiter` starting more than `burst` waiters at once after a late wake-up, such as after device sleep. Time that passes while callers are queued no longer accrues more than `burst` tokens.
 
 ## 1.1.0 - 2026-10-31
 

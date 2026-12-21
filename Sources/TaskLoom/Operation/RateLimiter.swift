@@ -19,6 +19,11 @@ import Foundation
 /// Waiters are served in arrival order: a later caller never takes a token ahead of an earlier
 /// waiter, even when a token is available when it calls. A caller cancelled while waiting throws
 /// `CancellationError` and consumes no token.
+///
+/// The bucket never holds more than `burst` tokens, even while callers are queued. If the limiter
+/// wakes up late, for example after the device sleeps, at most `burst` waiters start at once and the
+/// rest wait for new tokens. With a `burst` of 1, every late wake-up therefore delays later starts;
+/// use a larger `burst` to absorb it.
 public actor RateLimiter {
 
     private struct Waiter {
@@ -107,8 +112,6 @@ public actor RateLimiter {
         guard let index = waiters.firstIndex(where: { $0.id == id }) else {
             return
         }
-        // Account for credit accrued while this waiter was queued before removing it.
-        refill()
         waiters.remove(at: index).continuation.resume(throwing: CancellationError())
         serveReadyWaiters()
         stopDrainingIfIdle()
@@ -140,15 +143,11 @@ public actor RateLimiter {
             return
         }
         lastRefill = current
-        if waiters.isEmpty, elapsed >= capacity - credit {
+        if elapsed >= capacity - credit {
             // Since `rate` is at least 1, this fills the bucket; checking first avoids overflow after long idle periods.
             credit = capacity
         } else {
-            credit += elapsed * rate
-        }
-        // Queued waiters take tokens as they accrue, so the cap applies only once none are queued.
-        if waiters.isEmpty {
-            credit = min(credit, capacity)
+            credit = min(credit + elapsed * rate, capacity)
         }
     }
 

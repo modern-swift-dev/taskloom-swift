@@ -52,7 +52,8 @@ import Testing
 
     @Test func fractionalRefillsAddUpWithoutDrift() async throws {
         let clock = ManualClock()
-        let limiter = RateLimiter(rate: 3, per: .seconds(1), burst: 1, clock: clock)
+        let limiter = RateLimiter(rate: 3, per: .seconds(1), burst: 2, clock: clock)
+        try await limiter.acquire()
         try await limiter.acquire()
         var tasks: [Task<Void, any Error>] = []
         for index in 1 ... 3 {
@@ -71,6 +72,31 @@ import Testing
         #expect(clock.now.offset == .seconds(1))
         for task in tasks {
             try await task.value
+        }
+    }
+
+    @Test func lateWakeUpStartsAtMostBurstWaiters() async throws {
+        let clock = ManualClock()
+        let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 2, clock: clock)
+        try await limiter.acquire()
+        try await limiter.acquire()
+        var waiters: [Task<Void, any Error>] = []
+        for index in 1 ... 5 {
+            waiters.append(Task { try await limiter.acquire() })
+            try await waitForWaitingCount(index, on: limiter)
+        }
+        try await clock.waitUntilSleeping()
+        // Ten tokens' worth of time passes at once, but the bucket only holds two.
+        clock.advance(by: .seconds(10))
+        try await clock.waitUntilSleeping()
+        #expect(await limiter.waitingCount == 3)
+        for remaining in [2, 1, 0] {
+            try await clock.waitUntilSleeping()
+            clock.advance(by: .seconds(1))
+            try await waitForWaitingCount(remaining, on: limiter)
+        }
+        for waiter in waiters {
+            try await waiter.value
         }
     }
 
@@ -104,6 +130,9 @@ import Testing
         try await waitForWaitingCount(2, on: limiter)
         manual.advance(by: LateWakingClock.lag)
         try await first.value
+        #expect(await limiter.waitingCount == 1)
+        try await manual.waitUntilSleeping()
+        manual.advance(by: .seconds(1) + LateWakingClock.lag)
         try await later.value
     }
 
