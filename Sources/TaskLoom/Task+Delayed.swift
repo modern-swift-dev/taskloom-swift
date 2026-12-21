@@ -5,41 +5,29 @@ import Logging
 /// - Parameters:
 ///   - priority: Task priority level (default: .medium)
 ///   - delay: Time in seconds to wait before executing the task (default: 0)
-///   - file: Source file where task is created (default: current file)
-///   - functionName: Function where task is created (default: current function)
-///   - line: Line number where task is created (default: current line)
 ///   - handler: The async closure to execute after the delay
 /// - Returns: A Task handle that can be cancelled
 @discardableResult public func DelayedTask(
     priority: TaskPriority = .medium,
     delay: TimeInterval = 0,
-    _ file: String = #file,
-    _ functionName: String = #function,
-    _ line: UInt = #line,
     _ handler: @MainActor @Sendable @escaping () async -> Void
 ) -> _Concurrency.Task<Void, Never> {
-    DelayedTask(priority: priority, delay: .seconds(delay), clock: ContinuousClock(), file, functionName, line, handler)
+    DelayedTask(priority: priority, delay: .seconds(delay), clock: ContinuousClock(), handler)
 }
 
 /// Creates and runs a delayed task on the main actor that can throw errors
 /// - Parameters:
 ///   - priority: Task priority level (default: .medium)
 ///   - delay: Time in seconds to wait before executing the task (default: 0)
-///   - file: Source file where task is created (default: current file)
-///   - functionName: Function where task is created (default: current function)
-///   - line: Line number where task is created (default: current line)
 ///   - handler: The async throwing closure to execute after the delay
 /// - Returns: A Task handle that can be cancelled
 /// - Throws: Rethrows any error thrown by the handler
 @discardableResult public func DelayedTask(
     priority: TaskPriority = .medium,
     delay: TimeInterval = 0,
-    _ file: String = #file,
-    _ functionName: String = #function,
-    _ line: UInt = #line,
     _ handler: @MainActor @Sendable @escaping () async throws -> Void
 ) -> _Concurrency.Task<Void, any Error> {
-    DelayedTask(priority: priority, delay: .seconds(delay), clock: ContinuousClock(), file, functionName, line, handler)
+    DelayedTask(priority: priority, delay: .seconds(delay), clock: ContinuousClock(), handler)
 }
 
 /// Runs a main-actor handler after a delay measured by the supplied clock.
@@ -48,9 +36,6 @@ import Logging
     priority: TaskPriority = .medium,
     delay: Duration = .zero,
     clock: C,
-    _ file: String = #file,
-    _ functionName: String = #function,
-    _ line: UInt = #line,
     _ handler: @MainActor @Sendable @escaping () async -> Void
 ) -> Task<Void, Never> where C.Duration == Duration {
     Task(priority: priority) { @MainActor in
@@ -74,9 +59,6 @@ import Logging
     priority: TaskPriority = .medium,
     delay: Duration = .zero,
     clock: C,
-    _ file: String = #file,
-    _ functionName: String = #function,
-    _ line: UInt = #line,
     _ handler: @MainActor @Sendable @escaping () async throws -> Void
 ) -> Task<Void, any Error> where C.Duration == Duration {
     Task(priority: priority) { @MainActor in

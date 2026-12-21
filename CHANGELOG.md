@@ -10,6 +10,7 @@ Contains breaking changes, so the next release must be 2.0.0.
 
 - `RepeatingTask` no longer defaults `interval` to zero, which made it easy to start a busy loop by accident. Pass the interval explicitly, for example `RepeatingTask(interval: 0) { ... }` for the old behavior.
 - Removed the `Cancellable` conformance, `cancel()`, and `eraseToAnyCancellable()` from `TaskGroup` and `ThrowingTaskGroup`. A stored token could outlive its group, which is unsafe. Call `group.cancelAll()` inside the group's closure instead.
+- Removed the unused `file`, `functionName`, and `line` parameters from `UITask`, `DelayedTask`, and `RepeatingTask`. Drop them if you passed them explicitly.
 
 ### Changed
 
