@@ -14,7 +14,7 @@ TaskLoom requires Swift 6.3. Apple deployment targets start at iOS 18, macOS 15,
 Add this dependency to your Swift package, or enter the repository URL in Xcode's package dependency dialog.
 
 ```swift
-.package(url: "https://github.com/modern-swift-dev/taskloom-swift.git", from: "1.1.0")
+.package(url: "https://github.com/modern-swift-dev/taskloom-swift.git", from: "2.0.0")
 ```
 
 Add the library product to your target's dependencies:
