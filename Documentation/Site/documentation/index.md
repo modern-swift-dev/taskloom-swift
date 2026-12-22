@@ -13,6 +13,10 @@ Start with a small operation, then choose the policies and platform bridges your
 
 Install the package and execute your first operation.
 
+## [Examples](/docs/taskloom-swift/examples/)
+
+Short answers to common tasks, including tests that control time.
+
 ## [Cancellation and retries](/docs/taskloom-swift/api/taskloom/documentation/taskloom/cancellationandretries/)
 
 Policy ordering, cooperative deadlines, first-completion races, and fallback behavior.
@@ -28,6 +32,10 @@ Publisher bridges, scheduler helpers, cancellation tokens, and platform availabi
 ## [API reference](/docs/taskloom-swift/api/taskloom/documentation/taskloom/)
 
 DocC documentation generated from the same checkout as this website.
+
+## [Testing API reference](/docs/taskloom-swift/api/taskloom-testing/documentation/taskloomtesting/)
+
+`ManualClock` from the `TaskLoomTesting` product.
 
 ## [Contributing](https://github.com/modern-swift-dev/taskloom-swift/blob/main/CONTRIBUTING.md)
 

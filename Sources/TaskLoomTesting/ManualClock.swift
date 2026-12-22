@@ -4,21 +4,27 @@ import Synchronization
 /// A clock advanced explicitly by tests. Advancing resumes currently due sleepers;
 /// use `waitUntilSleeping(count:)` before advancing to synchronize with new work.
 public final class ManualClock: Clock, Sendable {
+    /// A point on the timeline of a ``ManualClock``.
     public struct Instant: InstantProtocol, Sendable {
+        /// The time between the start of the clock and this instant.
         public let offset: Swift.Duration
 
+        /// Creates an instant at `offset` from the start of the clock. The default is the start itself.
         public init(offset: Swift.Duration = .zero) {
             self.offset = offset
         }
 
+        /// Returns the instant `duration` after this one, or before it when `duration` is negative.
         public func advanced(by duration: Swift.Duration) -> Self {
             Self(offset: offset + duration)
         }
 
+        /// Returns the time from this instant to `other`, which is negative when `other` is earlier.
         public func duration(to other: Self) -> Swift.Duration {
             other.offset - offset
         }
 
+        /// Returns whether `lhs` is earlier than `rhs`.
         public static func < (lhs: Self, rhs: Self) -> Bool {
             lhs.offset < rhs.offset
         }
@@ -44,19 +50,32 @@ public final class ManualClock: Clock, Sendable {
     /// holding a task's internal lock, and resuming takes that same lock, so resuming under `state` can deadlock.
     private let state = Mutex(State())
 
+    /// Creates a clock at offset zero with no sleepers.
     public init() {}
+
+    /// The current instant. It changes only when you call ``advance(by:)``.
     public var now: Instant {
         state.withLock { $0.now }
     }
 
+    /// One nanosecond.
     public var minimumResolution: Swift.Duration {
         .nanoseconds(1)
     }
 
+    /// The number of sleeps currently suspended on the clock. A sleep leaves the count when it is
+    /// resumed by ``advance(by:)`` or cancelled.
     public var sleepingCount: Int {
         state.withLock { $0.sleepers.count }
     }
 
+    /// Suspends until ``advance(by:)`` moves ``now`` to `deadline` or later. Returns without suspending
+    /// when `deadline` is not after ``now``.
+    ///
+    /// - Parameters:
+    ///   - deadline: The instant at which to resume.
+    ///   - tolerance: Ignored.
+    /// - Throws: `CancellationError` if the task is cancelled before the sleep returns.
     public func sleep(until deadline: Instant, tolerance: Swift.Duration? = nil) async throws {
         let id = UUID()
         try await withTaskCancellationHandler {

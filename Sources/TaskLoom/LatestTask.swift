@@ -15,6 +15,7 @@ public final class LatestTask {
         task != nil
     }
 
+    /// Creates a coordinator with no request in progress.
     public init() {}
 
     deinit {
