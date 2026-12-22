@@ -4,10 +4,10 @@ SWIFT_FILES ?= .
 SHELL := /bin/bash
 
 SCHEME ?= TaskLoom-Package
-IOS_DESTINATION ?= platform=iOS Simulator,name=iPhone 17 Pro,OS=latest
-TVOS_DESTINATION ?= platform=tvOS Simulator,name=Apple TV 4K (3rd generation),OS=latest
-WATCHOS_DESTINATION ?= platform=watchOS Simulator,name=Apple Watch Series 11 (46mm),OS=latest
-VISIONOS_DESTINATION ?= platform=visionOS Simulator,name=Apple Vision Pro,OS=latest
+IOS_DESTINATION ?= platform=iOS Simulator,name=iPhone 18 Pro,OS=27.3
+TVOS_DESTINATION ?= platform=tvOS Simulator,name=Apple TV 4K (4th generation),OS=27.3
+WATCHOS_DESTINATION ?= platform=watchOS Simulator,name=Apple Watch Series 12 (46mm),OS=27.3
+VISIONOS_DESTINATION ?= platform=visionOS Simulator,name=Apple Vision Pro,OS=27.3
 
 .PHONY: test test-swift test-macos test-linux test-ios test-tvos test-watchos test-visionos test-apple documentation
 
@@ -15,7 +15,7 @@ test test-swift test-macos:
 	swift test
 
 test-linux:
-	docker run --rm -v "$(CURDIR):/workspace" -w /workspace swift:6.3 swift test --scratch-path .build/linux
+	docker run --rm -v "$(CURDIR):/workspace" -w /workspace swift:6.4 swift test --scratch-path .build/linux
 
 test-ios:
 	xcodebuild test -scheme "$(SCHEME)" -destination "$(IOS_DESTINATION)"
