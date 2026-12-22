@@ -4,40 +4,69 @@ import Synchronization
 
 /// A lifecycle event for an explicitly traced operation. Values and error messages are never captured.
 public struct OperationTraceEvent: Sendable, Equatable {
+    /// The lifecycle milestone an event reports.
     public enum Kind: Sendable, Equatable {
+        /// The traced operation is about to run. This is the first event of an execution.
         case started
         /// The one-based number of the next attempt and its preceding delay.
         case retrying(attempt: Int, delay: Duration)
+        /// The operation is about to take a semaphore permit or a rate limiter token. It is reported even
+        /// when one is available immediately.
         case waitingForPermit
+        /// The operation got the permit or token it was waiting for.
         case acquiredPermit
+        /// The wait for a permit or token was cancelled, so none was taken.
         case permitWaitCancelled
+        /// The task running the operation was cancelled before the operation finished. It is reported at most
+        /// once per execution. The operation stays active until it actually finishes.
         case cancellationRequested
+        /// The operation returned a value, even if cancellation was requested. This is the last event of an execution.
         case succeeded
+        /// The operation threw an error, including `CancellationError`. This is the last event of an execution.
         case failed
     }
 
+    /// The call site of ``withOperationTrace(name:file:function:line:recorder:operation:)`` or
+    /// ``AsyncOperation/traced(_:file:function:line:recorder:)``.
     public struct Source: Sendable, Equatable {
+        /// The `#fileID` of the call site, in `Module/File.swift` form.
         public let file: String
+        /// The `#function` of the call site.
         public let function: String
+        /// The `#line` of the call site.
         public let line: UInt
     }
 
+    /// Identifies one execution of a traced operation. All events of that execution share this value.
     public let id: UUID
+    /// The ``id`` of the enclosing traced execution, or `nil` when there is none.
     public let parentID: UUID?
+    /// The name given when tracing was added.
     public let name: String
+    /// Where tracing was added.
     public let source: Source
+    /// The milestone this event reports.
     public let kind: Kind
+    /// The time from the start of the execution to this event, measured on `ContinuousClock`.
+    /// Clocks injected into policies such as retry do not affect it.
     public let elapsed: Duration
 }
 
 /// A currently running, explicitly traced operation, including operations still cooperating with cancellation.
 public struct OperationTraceSnapshot: Sendable, Equatable {
+    /// The execution ID, matching ``OperationTraceEvent/id``.
     public let id: UUID
+    /// The ``id`` of the enclosing traced execution, or `nil` when there is none.
     public let parentID: UUID?
+    /// The name given when tracing was added.
     public let name: String
+    /// Where tracing was added.
     public let source: OperationTraceEvent.Source
+    /// How long the execution had been running when the snapshot was taken, measured on `ContinuousClock`.
     public let elapsed: Duration
+    /// Whether the task running the operation has been cancelled.
     public let cancellationRequested: Bool
+    /// Whether the execution is waiting for at least one semaphore permit or rate limiter token.
     public let waitingForPermit: Bool
 }
 
@@ -61,14 +90,24 @@ public actor OperationTraceRecorder {
     private var active: [UUID: Active] = [:]
     private var waiters: [UUID: Waiter] = [:]
 
+    /// Creates an empty recorder.
+    ///
+    /// - Parameter recordsEvents: Whether to keep every event for ``events()``. The history is never
+    ///   trimmed. When `false`, ``activeOperations()`` still works and
+    ///   ``waitForEvent(matching:)`` sees only future events.
     public init(recordsEvents: Bool = false) {
         self.recordsEvents = recordsEvents
     }
 
+    /// Returns the retained events in the order the recorder received them. Always empty unless the
+    /// recorder was created with `recordsEvents` set to `true`.
     public func events() -> [OperationTraceEvent] {
         history
     }
 
+    /// Returns a snapshot of each traced execution that has started and not finished.
+    ///
+    /// The array is sorted by the string form of ``OperationTraceSnapshot/id``, not by start time.
     public func activeOperations() -> [OperationTraceSnapshot] {
         active.values.map {
             OperationTraceSnapshot(

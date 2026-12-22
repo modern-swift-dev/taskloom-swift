@@ -1,6 +1,8 @@
 import Foundation
 
+/// A synchronous, sendable closure that runs on the main actor.
 public typealias UITaskCallback = @MainActor @Sendable () -> Void
+/// An asynchronous, nonthrowing closure that runs on the main actor, as passed to `UITask`.
 public typealias UITaskAsyncCallback = @MainActor @Sendable () async -> Void
 
 /// Creates and runs a task on the main actor that does not throw errors

@@ -31,6 +31,8 @@ Nothing runs until `execute()`. Each execution starts fresh. Here, the timeout s
 
 Lazy operations, result transformations, retry and backoff, fallback, races, and ordered concurrent results.
 
+See [examples](/docs/taskloom-swift/examples/) for common tasks, including testing.
+
 ## Own the lifetime
 
 Concurrency limits and main-actor task helpers make task ownership explicit.

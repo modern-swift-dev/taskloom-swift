@@ -13,6 +13,7 @@ public enum AsyncOperationError: Error, Sendable {
 }
 
 extension AsyncOperationError: LocalizedError {
+    /// An English message for the error, including the localized descriptions of any underlying errors.
     public var errorDescription: String? {
         switch self {
             case .timedOut:
