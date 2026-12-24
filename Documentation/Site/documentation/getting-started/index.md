@@ -7,7 +7,7 @@ Installation
 
 # Your first operation.
 
-TaskLoom requires Swift 6.3. Apple deployment targets start at iOS 18, macOS 15, tvOS 18, watchOS 11, and visionOS 2. The portable concurrency surface also supports Linux.
+TaskLoom requires Swift 6.4. Apple deployment targets start at iOS 18, macOS 15, tvOS 18, watchOS 11, and visionOS 2. The portable concurrency surface also supports Linux.
 
 ## Add the package
 

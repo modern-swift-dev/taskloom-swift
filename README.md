@@ -11,7 +11,7 @@ TaskLoom follows [Semantic Versioning](https://semver.org). See the [changelog](
 Add the package to your `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/modern-swift-dev/taskloom-swift.git", from: "2.0.0")
+.package(url: "https://github.com/modern-swift-dev/taskloom-swift.git", from: "2.1.0")
 ```
 
 Then add `.product(name: "TaskLoom", package: "taskloom-swift")` to your target dependencies and `import TaskLoom`.
