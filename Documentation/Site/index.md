@@ -3,7 +3,7 @@ title: "Composable task orchestration \u00b7 TaskLoom"
 description: "Composable task orchestration for Swift concurrency, with Combine and Dispatch utilities."
 ---
 
-Swift 6.3 · Open source
+Swift 6.4 · Open source
 
 # Give asynchronous work
 a little structure.

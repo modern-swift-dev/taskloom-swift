@@ -4,7 +4,7 @@ Bug reports should include the Swift/Xcode version, platform, a minimal reproduc
 
 ## Development
 
-Use Swift 6.3 or newer, as specified in `Package.swift`. Apple-only Combine APIs need an Apple SDK. Linux validates the portable concurrency, serial-queue, and Dispatch surface.
+Use Swift 6.4 or newer, as specified in `Package.swift`. Apple-only Combine APIs need an Apple SDK. Linux validates the portable concurrency, serial-queue, and Dispatch surface.
 
 ```sh
 swift build
