@@ -20,6 +20,7 @@
         }
     }
 
+    @MainActor
     public extension Future {
         /// Creates a publisher that wraps an async throwing operation
         /// - Parameter code: An async throwing closure that returns a result
@@ -35,7 +36,7 @@
         ///     try await fetchDataFromServer()
         /// }
         /// ```
-        @MainActor static func asynchronous<ResultType: Sendable, ErrorType: Error>(_ code: @escaping @Sendable () async throws(ErrorType) -> ResultType) -> AnyPublisher<ResultType, ErrorType> {
+        static func asynchronous<ResultType: Sendable, ErrorType: Error>(_ code: @escaping @Sendable () async throws(ErrorType) -> ResultType) -> AnyPublisher<ResultType, ErrorType> {
             let work = Task { @MainActor () -> Result<ResultType, ErrorType> in
                 do throws(ErrorType) {
                     return try await .success(code())

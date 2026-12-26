@@ -321,7 +321,7 @@ private struct TestError: Error, Equatable {
         #expect(result == "active")
     }
 
-    @Test func checkCancellationThrowsWhenTaskIsCancelled() async throws {
+    @Test func checkCancellationThrowsWhenTaskIsCancelled() async {
         let task = Task {
             // Start the operation only after cancellation so it cannot finish first.
             while !Task.isCancelled {

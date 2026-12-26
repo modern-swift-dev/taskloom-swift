@@ -65,7 +65,7 @@ struct RetryDecisionTests {
         #expect(await attempts.count == 1)
     }
 
-    @Test func decisionReceivesTheFailure() async throws {
+    @Test func decisionReceivesTheFailure() async {
         let attempts = Attempts()
         let operation = AsyncOperation<Int> {
             let attempt = await attempts.next()

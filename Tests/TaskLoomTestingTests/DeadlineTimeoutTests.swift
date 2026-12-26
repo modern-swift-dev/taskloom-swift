@@ -83,7 +83,7 @@ struct DeadlineTimeoutTests {
         #expect(await started.value == 0)
     }
 
-    @Test func deadlineAlreadyPassedStillReportsParentCancellation() async throws {
+    @Test func deadlineAlreadyPassedStillReportsParentCancellation() async {
         let clock = ManualClock()
         clock.advance(by: .seconds(10))
         let cancelled = Task {
