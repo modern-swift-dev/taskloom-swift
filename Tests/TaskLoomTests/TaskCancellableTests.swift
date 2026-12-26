@@ -53,7 +53,7 @@
 
         // MARK: - Task Cancellable Conformance
 
-        @Test func taskConformsToCancellable() async {
+        @Test func `task conforms to cancellable`() async {
             let tracker = ExecutionTracker()
             let task = Task {
                 // Check cancellation cooperatively
@@ -79,7 +79,7 @@
             #expect(!wasExecuted)
         }
 
-        @Test func taskEraseToAnyCancellable() async {
+        @Test func `task erase to any cancellable`() async {
             let tracker = ExecutionTracker()
             let task = Task {
                 guard !Task.isCancelled else {
@@ -104,7 +104,7 @@
             #expect(!wasExecuted)
         }
 
-        @Test func anyCancellableCanBeStoredInSet() {
+        @Test func `any cancellable can be stored in set`() {
             var cancellables = Set<AnyCancellable>()
 
             let task1 = Task {
@@ -127,7 +127,7 @@
             #expect(task2.isCancelled)
         }
 
-        @Test func taskWithResultEraseToAnyCancellable() {
+        @Test func `task with result erase to any cancellable`() {
             let task = Task { () -> Int in
                 try? await Task.sleep(for: .milliseconds(100))
                 return 42
@@ -139,7 +139,7 @@
             #expect(task.isCancelled)
         }
 
-        @Test func throwingTaskEraseToAnyCancellable() async throws {
+        @Test func `throwing task erase to any cancellable`() async throws {
             let task = Task { () throws -> Int in
                 // This will throw CancellationError when cancelled
                 try await Task.sleep(for: .milliseconds(500))
@@ -164,7 +164,7 @@
 
         // MARK: - Integration with Combine patterns
 
-        @Test func taskCancellationIntegrationWithCombine() async {
+        @Test func `task cancellation integration with combine`() async {
             var cancellables = Set<AnyCancellable>()
             let tracker = ExecutionTracker()
 

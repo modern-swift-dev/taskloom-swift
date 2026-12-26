@@ -34,7 +34,7 @@ private actor DelayedTaskTracker {
 
     // MARK: - Basic Execution
 
-    @Test func delayedTaskExecutesHandler() async {
+    @Test func `delayed task executes handler`() async {
         let tracker = DelayedTaskTracker()
 
         let task = DelayedTask {
@@ -47,7 +47,7 @@ private actor DelayedTaskTracker {
         #expect(wasExecuted)
     }
 
-    @Test func delayedTaskExecutesWithZeroDelay() async {
+    @Test func `delayed task executes with zero delay`() async {
         let tracker = DelayedTaskTracker()
 
         let task = DelayedTask(delay: 0) {
@@ -60,7 +60,7 @@ private actor DelayedTaskTracker {
         #expect(wasExecuted)
     }
 
-    @Test func delayedTaskExecutesAfterDelay() async {
+    @Test func `delayed task executes after delay`() async {
         let tracker = DelayedTaskTracker()
         let startTime = Date()
 
@@ -79,7 +79,7 @@ private actor DelayedTaskTracker {
     }
 
     @Test
-    @MainActor func delayedTaskExecutesOnMainActor() async {
+    @MainActor func `delayed task executes on main actor`() async {
         var didExecuteOnMain = false
 
         let task = DelayedTask {
@@ -93,7 +93,7 @@ private actor DelayedTaskTracker {
 
     // MARK: - Cancellation
 
-    @Test func delayedTaskCanBeCancelledBeforeDelay() async {
+    @Test func `delayed task can be cancelled before delay`() async {
         let tracker = DelayedTaskTracker()
 
         let task = DelayedTask(delay: 1.0) {
@@ -111,7 +111,7 @@ private actor DelayedTaskTracker {
         #expect(!wasExecuted)
     }
 
-    @Test func delayedTaskCanBeCancelledDuringDelay() async {
+    @Test func `delayed task can be cancelled during delay`() async {
         let tracker = DelayedTaskTracker()
 
         let task = DelayedTask(delay: 0.5) {
@@ -130,7 +130,7 @@ private actor DelayedTaskTracker {
         #expect(!wasExecuted)
     }
 
-    @Test func delayedTaskReturnsNonThrowingTask() async {
+    @Test func `delayed task returns non throwing task`() async {
         let task = DelayedTask {
             // Handler doesn't throw
         }
@@ -142,7 +142,7 @@ private actor DelayedTaskTracker {
 
     // MARK: - Throwing Variant
 
-    @Test func delayedTaskThrowingVariantExecutes() async throws {
+    @Test func `delayed task throwing variant executes`() async throws {
         let tracker = DelayedTaskTracker()
 
         let task = DelayedTask {
@@ -156,7 +156,7 @@ private actor DelayedTaskTracker {
         #expect(wasExecuted)
     }
 
-    @Test func delayedTaskThrowingVariantPropagatesError() async {
+    @Test func `delayed task throwing variant propagates error`() async {
         struct TestError: Error {}
 
         let task = DelayedTask {
@@ -173,7 +173,7 @@ private actor DelayedTaskTracker {
         }
     }
 
-    @Test func delayedTaskThrowingCanBeCancelled() async {
+    @Test func `delayed task throwing can be cancelled`() async {
         let tracker = DelayedTaskTracker()
 
         let task = DelayedTask(delay: 0.5) {
@@ -192,7 +192,7 @@ private actor DelayedTaskTracker {
 
     // MARK: - Priority
 
-    @Test func delayedTaskRespectsTaskPriority() async {
+    @Test func `delayed task respects task priority`() async {
         let tracker = DelayedTaskTracker()
 
         // Create tasks with different priorities

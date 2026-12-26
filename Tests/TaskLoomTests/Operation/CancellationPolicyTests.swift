@@ -11,7 +11,7 @@ struct CancellationPolicyTests {
         }
     }
 
-    @Test func cancelledSemaphoreWaitDoesNotNeedPermit() async throws {
+    @Test func `cancelled semaphore wait does not need permit`() async throws {
         let semaphore = AsyncSemaphore(limit: 1)
         try await semaphore.wait()
         let waiting = Task { try await semaphore.wait() }
@@ -26,7 +26,7 @@ struct CancellationPolicyTests {
         #expect(await semaphore.availablePermits == 1)
     }
 
-    @Test func cancelledAcquisitionNeverRunsWork() async {
+    @Test func `cancelled acquisition never runs work`() async {
         let semaphore = AsyncSemaphore(limit: 1)
         let ready = TestSignal()
         let counter = Counter()
@@ -41,7 +41,7 @@ struct CancellationPolicyTests {
         #expect(await semaphore.availablePermits == 1)
     }
 
-    @Test func cancellationRacingReleaseDoesNotLeakPermit() async throws {
+    @Test func `cancellation racing release does not leak permit`() async throws {
         for _ in 0 ..< 100 {
             let semaphore = AsyncSemaphore(limit: 1)
             try await semaphore.wait()
@@ -57,7 +57,7 @@ struct CancellationPolicyTests {
         }
     }
 
-    @Test func retryRejectsPermanentErrors() async {
+    @Test func `retry rejects permanent errors`() async {
         let counter = Counter()
         let operation = AsyncOperation<Int> {
             _ = await counter.increment()
@@ -67,7 +67,7 @@ struct CancellationPolicyTests {
         #expect(await counter.value == 1)
     }
 
-    @Test func cancellationErrorDoesNotRetryOrRecover() async {
+    @Test func `cancellation error does not retry or recover`() async {
         let counter = Counter()
         let operation = AsyncOperation<Int> {
             _ = await counter.increment()
@@ -80,7 +80,7 @@ struct CancellationPolicyTests {
         #expect(await counter.value == 1)
     }
 
-    @Test func retryDoesNotRetryAfterCancellationError() async {
+    @Test func `retry does not retry after cancellation error`() async {
         let counter = Counter()
         let operation = AsyncOperation<Int> {
             _ = await counter.increment()
@@ -90,7 +90,7 @@ struct CancellationPolicyTests {
         #expect(await counter.value == 1)
     }
 
-    @Test func fallbackPropagatesCancellationError() async {
+    @Test func `fallback propagates cancellation error`() async {
         let counter = Counter()
         let operation = AsyncOperation<Int> { throw CancellationError() }
             .fallback {
@@ -101,7 +101,7 @@ struct CancellationPolicyTests {
         #expect(await counter.value == 0)
     }
 
-    @Test func recoverPropagatesCancellationError() async {
+    @Test func `recover propagates cancellation error`() async {
         let counter = Counter()
         let operation = AsyncOperation<Int> { throw CancellationError() }
             .recover { _ in
@@ -112,7 +112,7 @@ struct CancellationPolicyTests {
         #expect(await counter.value == 0)
     }
 
-    @Test func recoveryReceivesOrdinaryFailure() async throws {
+    @Test func `recovery receives ordinary failure`() async throws {
         let value = try await AsyncOperation<Int> { throw Failure.permanent }
             .recover { error in
                 #expect((error as? Failure) == .permanent)
@@ -121,7 +121,7 @@ struct CancellationPolicyTests {
         #expect(value == 42)
     }
 
-    @Test func allSettledPreservesOptionalSuccessAndChildCancellation() async throws {
+    @Test func `all settled preserves optional success and child cancellation`() async throws {
         let results = try await AsyncOperation<Int?>.allSettled([
             AsyncOperation { nil },
             AsyncOperation { throw CancellationError() },

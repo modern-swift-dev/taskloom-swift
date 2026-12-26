@@ -8,7 +8,7 @@
 
         // MARK: - Queue Identity Tests
 
-        @Test func backgroundQueueIsGlobalBackground() {
+        @Test func `background queue is global background`() {
             #if os(Linux)
                 #expect(!DispatchQueue.background.label.isEmpty)
             #else
@@ -16,7 +16,7 @@
             #endif
         }
 
-        @Test func lowQueueIsGlobalUtility() {
+        @Test func `low queue is global utility`() {
             #if os(Linux)
                 #expect(!DispatchQueue.low.label.isEmpty)
             #else
@@ -24,7 +24,7 @@
             #endif
         }
 
-        @Test func highQueueIsGlobalUserInitiated() {
+        @Test func `high queue is global user initiated`() {
             #if os(Linux)
                 #expect(!DispatchQueue.high.label.isEmpty)
             #else
@@ -32,7 +32,7 @@
             #endif
         }
 
-        @Test func animationQueueIsGlobalUserInteractive() {
+        @Test func `animation queue is global user interactive`() {
             #if os(Linux)
                 #expect(!DispatchQueue.animation.label.isEmpty)
             #else
@@ -40,7 +40,7 @@
             #endif
         }
 
-        @Test func normalQueueIsGlobalDefault() {
+        @Test func `normal queue is global default`() {
             #if os(Linux)
                 #expect(!DispatchQueue.normal.label.isEmpty)
             #else
@@ -50,7 +50,7 @@
 
         // MARK: - Convenience Naming
 
-        @Test func queueNamingConvenience() {
+        @Test func `queue naming convenience`() {
             #if os(Linux)
                 #expect(!DispatchQueue.background.label.isEmpty)
                 #expect(!DispatchQueue.low.label.isEmpty)

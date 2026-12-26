@@ -11,7 +11,7 @@ struct OperationClockTests {
         }
     }
 
-    @Test func retryAdvancesUsingInjectedClockAndRecordsAttempt() async throws {
+    @Test func `retry advances using injected clock and records attempt`() async throws {
         let clock = ManualClock()
         let attempts = Attempts()
         let recorder = OperationTraceRecorder(recordsEvents: true)
@@ -33,7 +33,7 @@ struct OperationClockTests {
         #expect(events.map(\.kind) == [.started, .retrying(attempt: 2, delay: .seconds(5)), .succeeded])
     }
 
-    @Test func timeoutCancelsWorkUsingInjectedClock() async throws {
+    @Test func `timeout cancels work using injected clock`() async throws {
         let clock = ManualClock()
         let task = Task {
             try await AsyncOperation {
@@ -53,7 +53,7 @@ struct OperationClockTests {
         #expect(clock.sleepingCount == 0)
     }
 
-    @Test func cancellationDuringBackoffStopsRetries() async throws {
+    @Test func `cancellation during backoff stops retries`() async throws {
         let clock = ManualClock()
         let attempts = Attempts()
         let task = Task {
@@ -69,7 +69,7 @@ struct OperationClockTests {
         #expect(clock.sleepingCount == 0)
     }
 
-    @Test func throwingDelayedTaskPropagatesCancellation() async throws {
+    @Test func `throwing delayed task propagates cancellation`() async throws {
         let clock = ManualClock()
         let task: Task<Void, any Error> = DelayedTask(delay: .seconds(5), clock: clock) {
             Issue.record("Cancelled delay must not execute its handler")

@@ -13,7 +13,7 @@ struct RetryDecisionTests {
         }
     }
 
-    @Test func retryAfterSleepsExactDurationOnInjectedClock() async throws {
+    @Test func `retry after sleeps exact duration on injected clock`() async throws {
         let clock = ManualClock()
         let attempts = Attempts()
         let recorder = OperationTraceRecorder(recordsEvents: true)
@@ -35,7 +35,7 @@ struct RetryDecisionTests {
         #expect(events.map(\.kind) == [.started, .retrying(attempt: 2, delay: .seconds(2)), .succeeded])
     }
 
-    @Test func retryUsesBackoffStrategyDelay() async throws {
+    @Test func `retry uses backoff strategy delay`() async throws {
         let clock = ManualClock()
         let attempts = Attempts()
         let task = Task {
@@ -55,7 +55,7 @@ struct RetryDecisionTests {
         #expect(try await task.value == 2)
     }
 
-    @Test func stopRethrowsErrorWithoutRetrying() async {
+    @Test func `stop rethrows error without retrying`() async {
         let attempts = Attempts()
         let operation = AsyncOperation<Int> {
             _ = await attempts.next()
@@ -65,7 +65,7 @@ struct RetryDecisionTests {
         #expect(await attempts.count == 1)
     }
 
-    @Test func decisionReceivesTheFailure() async {
+    @Test func `decision receives the failure`() async {
         let attempts = Attempts()
         let operation = AsyncOperation<Int> {
             let attempt = await attempts.next()
@@ -80,7 +80,7 @@ struct RetryDecisionTests {
         #expect(await attempts.count == 2)
     }
 
-    @Test func cancellationIsNeverRetriedWhateverTheDecision() async {
+    @Test func `cancellation is never retried whatever the decision`() async {
         let attempts = Attempts()
         let decisions = Mutex(0)
         let operation = AsyncOperation<Int> {
@@ -95,7 +95,7 @@ struct RetryDecisionTests {
         #expect(decisions.withLock { $0 } == 0)
     }
 
-    @Test func exhaustingAttemptsStillThrowsMaxRetriesExceeded() async {
+    @Test func `exhausting attempts still throws max retries exceeded`() async {
         let clock = ManualClock()
         let attempts = Attempts()
         let task = Task {
@@ -118,7 +118,7 @@ struct RetryDecisionTests {
         #expect(await attempts.count == 2)
     }
 
-    @Test func cancellationDuringRetryAfterStopsRetries() async throws {
+    @Test func `cancellation during retry after stops retries`() async throws {
         let clock = ManualClock()
         let attempts = Attempts()
         let task = Task {

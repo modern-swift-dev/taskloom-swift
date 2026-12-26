@@ -6,7 +6,7 @@ import Testing
 
     // MARK: - None
 
-    @Test func noneReturnsZeroDelay() {
+    @Test func `none returns zero delay`() {
         let strategy = BackoffStrategy.none
 
         #expect(strategy.delay(for: 0) == .zero)
@@ -16,7 +16,7 @@ import Testing
 
     // MARK: - Constant
 
-    @Test func constantReturnsSameDelay() {
+    @Test func `constant returns same delay`() {
         let strategy = BackoffStrategy.constant(.milliseconds(100))
 
         #expect(strategy.delay(for: 0) == .milliseconds(100))
@@ -26,7 +26,7 @@ import Testing
 
     // MARK: - Linear
 
-    @Test func linearIncreasesLinearly() {
+    @Test func `linear increases linearly`() {
         let strategy = BackoffStrategy.linear(base: .milliseconds(100))
 
         // delay = base * (attempt + 1)
@@ -38,7 +38,7 @@ import Testing
 
     // MARK: - Exponential
 
-    @Test func exponentialIncreasesExponentially() {
+    @Test func `exponential increases exponentially`() {
         let strategy = BackoffStrategy.exponential(base: .milliseconds(100), max: nil)
 
         // delay = base * 2^attempt
@@ -49,7 +49,7 @@ import Testing
         #expect(strategy.delay(for: 4) == .milliseconds(1600)) // 100 * 16
     }
 
-    @Test func exponentialRespectsMaxCap() {
+    @Test func `exponential respects max cap`() {
         let strategy = BackoffStrategy.exponential(base: .milliseconds(100), max: .milliseconds(500))
 
         #expect(strategy.delay(for: 0) == .milliseconds(100))
@@ -60,7 +60,7 @@ import Testing
     }
 
     @Test(arguments: [61, 62, 63, 64, 1000, Int.max])
-    func exponentialStaysAtCapForHighAttempts(attempt: Int) {
+    func `exponential stays at cap for high attempts`(attempt: Int) {
         #expect(BackoffStrategy.exponential(base: .seconds(1), max: .seconds(30)).delay(for: attempt) == .seconds(30))
         #expect(BackoffStrategy.exponential(base: .seconds(3600), max: .seconds(7200)).delay(for: attempt) == .seconds(7200))
         let jittered = BackoffStrategy.exponentialWithJitter(base: .seconds(2), max: .seconds(30)).delay(for: attempt)
@@ -68,14 +68,14 @@ import Testing
         #expect(jittered <= .seconds(30))
     }
 
-    @Test func uncappedExponentialSaturatesInsteadOfOverflowing() {
+    @Test func `uncapped exponential saturates instead of overflowing`() {
         #expect(BackoffStrategy.exponential(base: .seconds(3600)).delay(for: 1000) == .seconds(Int64.max))
         #expect(BackoffStrategy.exponentialWithJitter(base: .seconds(3600)).delay(for: 1000) >= .zero)
     }
 
     // MARK: - Exponential With Jitter
 
-    @Test func exponentialWithJitterIsWithinBounds() {
+    @Test func `exponential with jitter is within bounds`() {
         let strategy = BackoffStrategy.exponentialWithJitter(base: .milliseconds(100), max: nil)
 
         // Run multiple times to test randomness
@@ -87,7 +87,7 @@ import Testing
         }
     }
 
-    @Test func exponentialWithJitterRespectsMaxCap() {
+    @Test func `exponential with jitter respects max cap`() {
         let strategy = BackoffStrategy.exponentialWithJitter(base: .milliseconds(100), max: .milliseconds(200))
 
         for _ in 0 ..< 10 {
@@ -100,7 +100,7 @@ import Testing
 
     // MARK: - Custom
 
-    @Test func customUsesProvidedCalculator() {
+    @Test func `custom uses provided calculator`() {
         let strategy = BackoffStrategy.custom { attempt in
             .milliseconds(Int64(attempt * attempt * 10))
         }
@@ -113,7 +113,7 @@ import Testing
 
     // MARK: - Convenience Initializers
 
-    @Test func exponentialDefaultHasReasonableDefaults() {
+    @Test func `exponential default has reasonable defaults`() {
         let strategy = BackoffStrategy.exponentialDefault()
 
         #expect(strategy.delay(for: 0) == .milliseconds(100))
@@ -122,7 +122,7 @@ import Testing
         #expect(strategy.delay(for: 20) == .seconds(30))
     }
 
-    @Test func exponentialDefaultAcceptsCustomValues() {
+    @Test func `exponential default accepts custom values`() {
         let strategy = BackoffStrategy.exponentialDefault(base: .milliseconds(50), max: .seconds(1))
 
         #expect(strategy.delay(for: 0) == .milliseconds(50))
@@ -130,7 +130,7 @@ import Testing
         #expect(strategy.delay(for: 10) == .seconds(1)) // Capped
     }
 
-    @Test func fixedUsesProvidedDelays() {
+    @Test func `fixed uses provided delays`() {
         let strategy = BackoffStrategy.fixed([
             .milliseconds(100),
             .milliseconds(200),
@@ -145,7 +145,7 @@ import Testing
         #expect(strategy.delay(for: 10) == .milliseconds(500))
     }
 
-    @Test func fixedWithEmptyArrayReturnsNone() {
+    @Test func `fixed with empty array returns none`() {
         let strategy = BackoffStrategy.fixed([])
 
         #expect(strategy.delay(for: 0) == .zero)

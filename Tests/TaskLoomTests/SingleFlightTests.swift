@@ -2,7 +2,7 @@
 import Testing
 
 @Suite(.timeLimit(.minutes(1))) struct SingleFlightTests {
-    @Test func concurrentCallersShareOneExecution() async throws {
+    @Test func `concurrent callers share one execution`() async throws {
         let flight = SingleFlight<String, Int>()
         let runs = Counter()
         let release = TestSignal()
@@ -24,7 +24,7 @@ import Testing
         #expect(await flight.waiterCount(for: "a") == nil)
     }
 
-    @Test func allWaitersReceiveTheSameError() async throws {
+    @Test func `all waiters receive the same error`() async throws {
         let flight = SingleFlight<String, Int>()
         let runs = Counter()
         let release = TestSignal()
@@ -45,7 +45,7 @@ import Testing
         #expect(await flight.waiterCount(for: "a") == nil)
     }
 
-    @Test func finishedSuccessIsNotCached() async throws {
+    @Test func `finished success is not cached`() async throws {
         let flight = SingleFlight<String, Int>()
         let runs = Counter()
         let first = try await flight.run(key: "a") { await runs.increment() }
@@ -54,7 +54,7 @@ import Testing
         #expect(second == 2)
     }
 
-    @Test func finishedFailureIsNotCached() async throws {
+    @Test func `finished failure is not cached`() async throws {
         let flight = SingleFlight<String, Int>()
         await #expect(throws: Failure(run: 1)) {
             try await flight.run(key: "a") { throw Failure(run: 1) }
@@ -62,7 +62,7 @@ import Testing
         #expect(try await flight.run(key: "a") { 2 } == 2)
     }
 
-    @Test func differentKeysRunIndependently() async throws {
+    @Test func `different keys run independently`() async throws {
         let flight = SingleFlight<String, Int>()
         let releaseA = TestSignal()
         let callerA = Task {
@@ -78,7 +78,7 @@ import Testing
         #expect(try await callerA.value == 1)
     }
 
-    @Test func cancelledWaiterLeavesPromptlyWhileOthersGetTheValue() async throws {
+    @Test func `cancelled waiter leaves promptly while others get the value`() async throws {
         let flight = SingleFlight<String, Int>()
         let release = TestSignal()
         let operationCancelled = Recorder()
@@ -103,7 +103,7 @@ import Testing
         #expect(await operationCancelled.value == false)
     }
 
-    @Test func cancellingEveryWaiterCancelsTheFlightAndClearsTheKey() async throws {
+    @Test func `cancelling every waiter cancels the flight and clears the key`() async throws {
         let flight = SingleFlight<String, Int>()
         let release = TestSignal()
         let operationCancelled = Recorder()
@@ -131,7 +131,7 @@ import Testing
         #expect(await operationCancelled.value == true)
     }
 
-    @Test func alreadyCancelledCallerDoesNotStartAFlight() async {
+    @Test func `already cancelled caller does not start a flight`() async {
         let flight = SingleFlight<String, Int>()
         let runs = Counter()
         let caller = Task {
@@ -143,7 +143,7 @@ import Testing
         #expect(await flight.waiterCount(for: "a") == nil)
     }
 
-    @Test func staleCompletionDoesNotEvictANewerFlight() async throws {
+    @Test func `stale completion does not evict a newer flight`() async throws {
         let flight = SingleFlight<String, Int>()
         let releaseOld = TestSignal()
         let oldReturned = TestSignal()
@@ -177,7 +177,7 @@ import Testing
         #expect(await flight.waiterCount(for: "a") == nil)
     }
 
-    @Test func higherPriorityCallerRaisesTheFlightsPriority() async throws {
+    @Test func `higher priority caller raises the flights priority`() async throws {
         guard #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) else {
             return
         }
@@ -197,7 +197,7 @@ import Testing
         _ = try await low.value
     }
 
-    @Test func operationMayRunADifferentKey() async throws {
+    @Test func `operation may run a different key`() async throws {
         let flight = SingleFlight<String, Int>()
         let value = try await flight.run(key: "a") {
             try await flight.run(key: "b") { 1 } + 1
@@ -206,7 +206,7 @@ import Testing
     }
 
     #if os(macOS) || os(Linux)
-        @Test func joiningOwnFlightStopsWithPreconditionFailure() async {
+        @Test func `joining own flight stops with precondition failure`() async {
             await #expect(processExitsWith: .failure) {
                 let flight = SingleFlight<String, Int>()
                 _ = try? await flight.run(key: "a") {

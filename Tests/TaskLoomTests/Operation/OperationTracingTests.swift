@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 struct OperationTracingTests {
-    @Test func nestedTracesCorrelateAndPreserveValues() async throws {
+    @Test func `nested traces correlate and preserve values`() async throws {
         let recorder = OperationTraceRecorder(recordsEvents: true)
         let value = try await withOperationTrace(name: "Parent", recorder: recorder) {
             try await withOperationTrace(name: "Child", file: "Example.swift", function: "load", line: 42) {
@@ -23,7 +23,7 @@ struct OperationTracingTests {
         #expect(await recorder.activeOperations().isEmpty)
     }
 
-    @Test func cancellationRemainsActiveUntilCooperativeCompletion() async throws {
+    @Test func `cancellation remains active until cooperative completion`() async throws {
         let recorder = OperationTraceRecorder(recordsEvents: true)
         let release = TestSignal()
         let task = Task {
@@ -44,7 +44,7 @@ struct OperationTracingTests {
         #expect(await recorder.activeOperations().isEmpty)
     }
 
-    @Test func failureIsRethrownAndValuesAreNotRecorded() async {
+    @Test func `failure is rethrown and values are not recorded`() async {
         enum Failure: Error { case expected }
         let recorder = OperationTraceRecorder(recordsEvents: true)
         do {
@@ -59,7 +59,7 @@ struct OperationTracingTests {
         #expect(await recorder.activeOperations().isEmpty)
     }
 
-    @Test func snapshotsTrackPermitWaitsWithoutRetainingEvents() async throws {
+    @Test func `snapshots track permit waits without retaining events`() async throws {
         let recorder = OperationTraceRecorder()
         try await withOperationTrace(name: "Limited", recorder: recorder) {
             await recordOperationTraceEvent(.waitingForPermit)
@@ -70,7 +70,7 @@ struct OperationTracingTests {
         #expect(await recorder.events().isEmpty)
     }
 
-    @Test func cancelledMilestoneWaitDoesNotHang() async {
+    @Test func `cancelled milestone wait does not hang`() async {
         let recorder = OperationTraceRecorder()
         let task = Task {
             try await recorder.waitForEvent { $0.kind == .succeeded }
@@ -84,7 +84,7 @@ struct OperationTracingTests {
         }
     }
 
-    @Test func repeatedExecutionsGetUniqueIDs() async throws {
+    @Test func `repeated executions get unique IDs`() async throws {
         let recorder = OperationTraceRecorder(recordsEvents: true)
         for _ in 0 ..< 2 {
             _ = try await withOperationTrace(name: "Repeated", recorder: recorder) { 0 }
@@ -94,7 +94,7 @@ struct OperationTracingTests {
         #expect(starts[0].id != starts[1].id)
     }
 
-    @Test func overlappingChildPermitWaitsRemainVisible() async throws {
+    @Test func `overlapping child permit waits remain visible`() async throws {
         let recorder = OperationTraceRecorder(recordsEvents: true)
         let semaphore = AsyncSemaphore(limit: 1)
         let entered = TestSignal()
@@ -125,7 +125,7 @@ struct OperationTracingTests {
         #expect(await semaphore.availablePermits == 1)
     }
 
-    @Test func recoveredChildWaitCancellationClearsSnapshot() async throws {
+    @Test func `recovered child wait cancellation clears snapshot`() async throws {
         let recorder = OperationTraceRecorder(recordsEvents: true)
         let semaphore = AsyncSemaphore(limit: 1)
         try await semaphore.wait()

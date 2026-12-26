@@ -44,12 +44,12 @@ private struct TestError: Error, Equatable {
 
     // MARK: - Basic Execution
 
-    @Test func operationExecutesSuccessfully() async throws {
+    @Test func `operation executes successfully`() async throws {
         let result = try await AsyncOperation { "success" }.execute()
         #expect(result == "success")
     }
 
-    @Test func operationExecutesAsyncWork() async throws {
+    @Test func `operation executes async work`() async throws {
         let result = try await AsyncOperation {
             try await Task.sleep(for: .milliseconds(10))
             return 42
@@ -58,7 +58,7 @@ private struct TestError: Error, Equatable {
         #expect(result == 42)
     }
 
-    @Test func operationPropagatesError() async {
+    @Test func `operation propagates error`() async {
         do {
             _ = try await AsyncOperation<Int> {
                 throw TestError("expected")
@@ -73,7 +73,7 @@ private struct TestError: Error, Equatable {
 
     // MARK: - Timeout
 
-    @Test func timeoutSucceedsWhenOperationCompletesFast() async throws {
+    @Test func `timeout succeeds when operation completes fast`() async throws {
         let result = try await AsyncOperation {
             try await Task.sleep(for: .milliseconds(10))
             return "fast"
@@ -84,7 +84,7 @@ private struct TestError: Error, Equatable {
         #expect(result == "fast")
     }
 
-    @Test func timeoutFailsWhenOperationIsSlow() async {
+    @Test func `timeout fails when operation is slow`() async {
         do {
             _ = try await AsyncOperation {
                 try await Task.sleep(for: .seconds(10))
@@ -106,7 +106,7 @@ private struct TestError: Error, Equatable {
 
     // MARK: - Retry
 
-    @Test func retrySucceedsOnFirstAttempt() async throws {
+    @Test func `retry succeeds on first attempt`() async throws {
         let tracker = ExecutionTracker()
 
         let result = try await AsyncOperation {
@@ -121,7 +121,7 @@ private struct TestError: Error, Equatable {
         #expect(attempts == 1)
     }
 
-    @Test func retrySucceedsAfterFailures() async throws {
+    @Test func `retry succeeds after failures`() async throws {
         let tracker = ExecutionTracker()
 
         let result = try await AsyncOperation {
@@ -140,7 +140,7 @@ private struct TestError: Error, Equatable {
         #expect(attempts == 3)
     }
 
-    @Test func retryFailsAfterMaxAttempts() async {
+    @Test func `retry fails after max attempts`() async {
         let tracker = ExecutionTracker()
 
         do {
@@ -165,7 +165,7 @@ private struct TestError: Error, Equatable {
         #expect(attempts == 3)
     }
 
-    @Test func retryWithBackoffDelays() async throws {
+    @Test func `retry with backoff delays`() async throws {
         let tracker = ExecutionTracker()
         let startTime = ContinuousClock.now
 
@@ -187,7 +187,7 @@ private struct TestError: Error, Equatable {
 
     // MARK: - Fallback
 
-    @Test func fallbackNotUsedOnSuccess() async throws {
+    @Test func `fallback not used on success`() async throws {
         let result = try await AsyncOperation { "primary" }
             .fallback { "fallback" }
             .execute()
@@ -195,7 +195,7 @@ private struct TestError: Error, Equatable {
         #expect(result == "primary")
     }
 
-    @Test func fallbackUsedOnFailure() async throws {
+    @Test func `fallback used on failure`() async throws {
         let result = try await AsyncOperation<String> {
             throw TestError()
         }
@@ -205,7 +205,7 @@ private struct TestError: Error, Equatable {
         #expect(result == "fallback")
     }
 
-    @Test func fallbackWithConstantValue() async throws {
+    @Test func `fallback with constant value`() async throws {
         let result = try await AsyncOperation<String> {
             throw TestError()
         }
@@ -217,7 +217,7 @@ private struct TestError: Error, Equatable {
 
     // MARK: - Chaining
 
-    @Test func mapTransformsResult() async throws {
+    @Test func `map transforms result`() async throws {
         let result = try await AsyncOperation { 5 }
             .map { $0 * 2 }
             .execute()
@@ -225,7 +225,7 @@ private struct TestError: Error, Equatable {
         #expect(result == 10)
     }
 
-    @Test func flatMapChainsOperations() async throws {
+    @Test func `flat map chains operations`() async throws {
         let result = try await AsyncOperation { 5 }
             .flatMap { value in
                 AsyncOperation { value * 3 }
@@ -237,7 +237,7 @@ private struct TestError: Error, Equatable {
 
     // MARK: - Lifecycle Hooks
 
-    @Test func onSuccessCalledOnSuccess() async throws {
+    @Test func `on success called on success`() async throws {
         let tracker = ExecutionTracker()
 
         let result = try await AsyncOperation { "value" }
@@ -249,7 +249,7 @@ private struct TestError: Error, Equatable {
         #expect(values == ["value"])
     }
 
-    @Test func onSuccessNotCalledOnFailure() async {
+    @Test func `on success not called on failure`() async {
         let tracker = ExecutionTracker()
 
         _ = try? await AsyncOperation<String> { throw TestError() }
@@ -260,7 +260,7 @@ private struct TestError: Error, Equatable {
         #expect(values.isEmpty)
     }
 
-    @Test func onFailureCalledOnError() async {
+    @Test func `on failure called on error`() async {
         let tracker = ExecutionTracker()
 
         _ = try? await AsyncOperation<String> { throw TestError("oops") }
@@ -271,7 +271,7 @@ private struct TestError: Error, Equatable {
         #expect(errors.count == 1)
     }
 
-    @Test func onFailureNotCalledOnSuccess() async throws {
+    @Test func `on failure not called on success`() async throws {
         let tracker = ExecutionTracker()
 
         _ = try await AsyncOperation { "success" }
@@ -282,7 +282,7 @@ private struct TestError: Error, Equatable {
         #expect(errors.isEmpty)
     }
 
-    @Test func onCompletionCalledOnSuccess() async throws {
+    @Test func `on completion called on success`() async throws {
         let tracker = ExecutionTracker()
 
         let result = try await AsyncOperation { "done" }
@@ -298,7 +298,7 @@ private struct TestError: Error, Equatable {
         #expect(values == ["done"])
     }
 
-    @Test func onCompletionCalledOnFailure() async {
+    @Test func `on completion called on failure`() async {
         let tracker = ExecutionTracker()
 
         _ = try? await AsyncOperation<String> { throw TestError("completion") }
@@ -313,7 +313,7 @@ private struct TestError: Error, Equatable {
         #expect((errors.first as? TestError)?.message == "completion")
     }
 
-    @Test func checkCancellationSucceedsWhenTaskIsActive() async throws {
+    @Test func `check cancellation succeeds when task is active`() async throws {
         let result = try await AsyncOperation { "active" }
             .checkCancellation()
             .execute()
@@ -321,7 +321,7 @@ private struct TestError: Error, Equatable {
         #expect(result == "active")
     }
 
-    @Test func checkCancellationThrowsWhenTaskIsCancelled() async {
+    @Test func `check cancellation throws when task is cancelled`() async {
         let task = Task {
             // Start the operation only after cancellation so it cannot finish first.
             while !Task.isCancelled {
@@ -341,12 +341,12 @@ private struct TestError: Error, Equatable {
 
     // MARK: - Static Constructors
 
-    @Test func justReturnsValue() async throws {
+    @Test func `just returns value`() async throws {
         let result = try await AsyncOperation.just(42).execute()
         #expect(result == 42)
     }
 
-    @Test func failThrowsError() async {
+    @Test func `fail throws error`() async {
         do {
             _ = try await AsyncOperation<Int>.fail(TestError("fail")).execute()
             Issue.record("Expected error")
@@ -359,7 +359,7 @@ private struct TestError: Error, Equatable {
 
     // MARK: - Race
 
-    @Test func raceReturnsFirstToComplete() async throws {
+    @Test func `race returns first to complete`() async throws {
         let result = try await AsyncOperation.race([
             AsyncOperation {
                 try await Task.sleep(for: .milliseconds(100))
@@ -374,7 +374,7 @@ private struct TestError: Error, Equatable {
         #expect(result == "fast")
     }
 
-    @Test func raceAgainstReturnsFirstToComplete() async throws {
+    @Test func `race against returns first to complete`() async throws {
         let result = try await AsyncOperation {
             try await Task.sleep(for: .milliseconds(50))
             return "slow"
@@ -387,7 +387,7 @@ private struct TestError: Error, Equatable {
 
     // MARK: - All
 
-    @Test func allCollectsAllResults() async throws {
+    @Test func `all collects all results`() async throws {
         let results = try await AsyncOperation.all([
             AsyncOperation { 1 },
             AsyncOperation { 2 },
@@ -397,7 +397,7 @@ private struct TestError: Error, Equatable {
         #expect(results == [1, 2, 3])
     }
 
-    @Test func allPreservesOrder() async throws {
+    @Test func `all preserves order`() async throws {
         let results = try await AsyncOperation.all([
             AsyncOperation {
                 try await Task.sleep(for: .milliseconds(30))
@@ -418,7 +418,7 @@ private struct TestError: Error, Equatable {
 
     // MARK: - AllSettled
 
-    @Test func allSettledPreservesFailures() async throws {
+    @Test func `all settled preserves failures`() async throws {
         let results = try await AsyncOperation.allSettled([
             AsyncOperation { 1 },
             AsyncOperation<Int> { throw TestError() },
@@ -437,7 +437,7 @@ private struct TestError: Error, Equatable {
 
     // MARK: - Composability
 
-    @Test func complexChainWorks() async throws {
+    @Test func `complex chain works`() async throws {
         let tracker = ExecutionTracker()
 
         let result = try await AsyncOperation {
@@ -461,7 +461,7 @@ private struct TestError: Error, Equatable {
         #expect(values == ["success"])
     }
 
-    @Test func tracedReturnsSuccessfulResult() async throws {
+    @Test func `traced returns successful result`() async throws {
         let result = try await AsyncOperation { "traced" }
             .traced("success", file: "Test.swift", function: "tracedReturnsSuccessfulResult()", line: 1)
             .execute()
@@ -469,7 +469,7 @@ private struct TestError: Error, Equatable {
         #expect(result == "traced")
     }
 
-    @Test func tracedRethrowsFailure() async {
+    @Test func `traced rethrows failure`() async {
         await #expect(throws: TestError.self) {
             _ = try await AsyncOperation<String> { throw TestError("traced") }
                 .traced("failure", file: "Test.swift", function: "tracedRethrowsFailure()", line: 1)

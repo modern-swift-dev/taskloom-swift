@@ -2,7 +2,7 @@
 import Testing
 
 @Suite(.timeLimit(.minutes(1))) struct AsyncOperationSerialQueueTests {
-    @Test func returnsTheValueAndRethrowsTheError() async throws {
+    @Test func `returns the value and rethrows the error`() async throws {
         let queue = AsyncOperationSerialQueue(name: "Results")
         #expect(try await queue.enqueue { 42 } == 42)
         await #expect(throws: Failure(id: 1)) {
@@ -10,7 +10,7 @@ import Testing
         }
     }
 
-    @Test func runsOneOperationAtATime() async throws {
+    @Test func `runs one operation at a time`() async throws {
         let queue = AsyncOperationSerialQueue(name: "Serial")
         let events = EventLog()
         let firstStarted = TestSignal()
@@ -36,7 +36,7 @@ import Testing
         #expect(await events.entries == ["first started", "first finished", "second started"])
     }
 
-    @Test func runsSequentialEnqueuesFromOneTaskInOrder() async throws {
+    @Test func `runs sequential enqueues from one task in order`() async throws {
         let queue = AsyncOperationSerialQueue(name: "Sequential FIFO")
         let events = EventLog()
         for index in 0 ..< 5 {
@@ -45,7 +45,7 @@ import Testing
         #expect(await events.entries == ["0", "1", "2", "3", "4"])
     }
 
-    @Test @MainActor func runsCallsFromOneIsolationContextInCallOrder() async throws {
+    @Test @MainActor func `runs calls from one isolation context in call order`() async throws {
         let queue = AsyncOperationSerialQueue(name: "MainActor FIFO")
         let events = EventLog()
         let releaseBlocker = TestSignal()
@@ -65,7 +65,7 @@ import Testing
         #expect(await events.entries == (0 ..< 10).map { "\($0)" })
     }
 
-    @Test func cancelledQueuedCallerIsSkippedAndLeavesPromptly() async throws {
+    @Test func `cancelled queued caller is skipped and leaves promptly`() async throws {
         let queue = AsyncOperationSerialQueue(name: "Skip on cancel")
         let events = EventLog()
         let releaseFirst = TestSignal()
@@ -87,7 +87,7 @@ import Testing
         #expect(await events.entries == ["third ran"])
     }
 
-    @Test func alreadyCancelledCallerDoesNotRunItsOperation() async {
+    @Test func `already cancelled caller does not run its operation`() async {
         let queue = AsyncOperationSerialQueue(name: "Already cancelled")
         let events = EventLog()
         let caller = Task {
@@ -99,7 +99,7 @@ import Testing
         #expect(await queue.isBusy == false)
     }
 
-    @Test func cancellingTheCallerCancelsItsRunningOperation() async throws {
+    @Test func `cancelling the caller cancels its running operation`() async throws {
         let queue = AsyncOperationSerialQueue(name: "Cancel running")
         let events = EventLog()
         let started = TestSignal()
@@ -119,7 +119,7 @@ import Testing
         #expect(try await queue.enqueue { 1 } == 1)
     }
 
-    @Test func failingOperationDoesNotStopTheNextOne() async throws {
+    @Test func `failing operation does not stop the next one`() async throws {
         let queue = AsyncOperationSerialQueue(name: "Failure")
         let releaseFirst = TestSignal()
         let first = Task {
@@ -137,7 +137,7 @@ import Testing
         #expect(try await second.value == 2)
     }
 
-    @Test func cancelAllFailsWaitersCancelsTheRunningOperationAndKeepsTheQueueUsable() async throws {
+    @Test func `cancel all fails waiters cancels the running operation and keeps the queue usable`() async throws {
         let queue = AsyncOperationSerialQueue(name: "Cancel all")
         let events = EventLog()
         let started = TestSignal()
@@ -165,13 +165,13 @@ import Testing
         #expect(try await queue.enqueue { 3 } == 3)
     }
 
-    @Test func cancelAllOnAnIdleQueueIsHarmless() async throws {
+    @Test func `cancel all on an idle queue is harmless`() async throws {
         let queue = AsyncOperationSerialQueue(name: "Idle cancel all")
         await queue.cancelAll()
         #expect(try await queue.enqueue { 1 } == 1)
     }
 
-    @Test func operationThatIgnoresCancelAllKeepsItsResultAndHoldsTheQueue() async throws {
+    @Test func `operation that ignores cancel all keeps its result and holds the queue`() async throws {
         let queue = AsyncOperationSerialQueue(name: "Uncooperative")
         let events = EventLog()
         let started = TestSignal()
@@ -202,7 +202,7 @@ import Testing
         #expect(await events.entries == ["running finished", "later ran"])
     }
 
-    @Test func operationCanEnqueueOntoAnotherQueue() async throws {
+    @Test func `operation can enqueue onto another queue`() async throws {
         let outer = AsyncOperationSerialQueue(name: "Outer")
         let inner = AsyncOperationSerialQueue(name: "Inner")
         let value = try await outer.enqueue {
@@ -212,7 +212,7 @@ import Testing
     }
 
     #if os(macOS) || os(Linux)
-        @Test func enqueuingOntoTheSameQueueFromItsOperationStopsTheProcess() async {
+        @Test func `enqueuing onto the same queue from its operation stops the process`() async {
             await #expect(processExitsWith: .failure) {
                 let queue = AsyncOperationSerialQueue(name: "Reentrant")
                 _ = try? await queue.enqueue {
@@ -222,7 +222,7 @@ import Testing
         }
     #endif
 
-    @Test func acceptsMainActorOperations() async throws {
+    @Test func `accepts main actor operations`() async throws {
         let queue = AsyncOperationSerialQueue(name: "MainActor operation")
         let value = try await queue.enqueue { @MainActor in
             MainActor.assertIsolated()

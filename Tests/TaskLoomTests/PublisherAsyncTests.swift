@@ -8,7 +8,7 @@
 
         // MARK: - iterate() for Non-Throwing Publishers
 
-        @Test func iterateProcessesAllValues() async {
+        @Test func `iterate processes all values`() async {
             let values = [1, 2, 3, 4, 5]
             let publisher = values.publisher
             var collected: [Int] = []
@@ -21,7 +21,7 @@
             #expect(collected == values)
         }
 
-        @Test func iterateStopsEarlyWhenReturningFalse() async {
+        @Test func `iterate stops early when returning false`() async {
             let values = [1, 2, 3, 4, 5]
             let publisher = values.publisher
             var collected: [Int] = []
@@ -34,7 +34,7 @@
             #expect(collected == [1, 2, 3])
         }
 
-        @Test func iterateHandlesEmptyPublisher() async {
+        @Test func `iterate handles empty publisher`() async {
             let publisher = Empty<Int, Never>()
             var iterationCount = 0
 
@@ -46,7 +46,7 @@
             #expect(iterationCount == 0)
         }
 
-        @Test func iterateWorksWithDeferredSequence() async {
+        @Test func `iterate works with deferred sequence`() async {
             // Use a deferred sequence publisher
             let publisher = Deferred {
                 [1, 2, 3].publisher
@@ -63,7 +63,7 @@
 
         // MARK: - iterate() for Throwing Publishers
 
-        @Test func iterateThrowingProcessesAllValues() async throws {
+        @Test func `iterate throwing processes all values`() async throws {
             let values = [1, 2, 3]
             let publisher = values.publisher
                 .setFailureType(to: Error.self)
@@ -77,7 +77,7 @@
             #expect(collected == values)
         }
 
-        @Test func iterateThrowingStopsEarlyWhenReturningFalse() async throws {
+        @Test func `iterate throwing stops early when returning false`() async throws {
             let values = [1, 2, 3, 4, 5]
             let publisher = values.publisher
                 .setFailureType(to: Error.self)
@@ -91,7 +91,7 @@
             #expect(collected == [1, 2])
         }
 
-        @Test func iterateThrowingPropagatesError() async {
+        @Test func `iterate throwing propagates error`() async {
             struct StreamError: Error {}
 
             // Use a publisher that emits values then fails
@@ -116,7 +116,7 @@
 
         // MARK: - Schedulers
 
-        @Test func receiveOnHelpersPreserveOrder() async {
+        @Test func `receive on helpers preserve order`() async {
             let source = (0 ..< 2000).publisher
             let expected = Array(0 ..< 2000)
             for await values in source.receiveOnBackground().collect().values {
@@ -136,7 +136,7 @@
         // MARK: - Future.asynchronous()
 
         @Test
-        @MainActor func futureAsynchronousReturnsResult() async {
+        @MainActor func `future asynchronous returns result`() async {
             let publisher = Future<Int, Error>.asynchronous {
                 42
             }
@@ -157,7 +157,7 @@
         }
 
         @Test
-        @MainActor func futureAsynchronousPropagatesError() async {
+        @MainActor func `future asynchronous propagates error`() async {
             struct AsyncError: Error {}
 
             let publisher = Future<Int, AsyncError>.asynchronous {
@@ -185,7 +185,7 @@
         }
 
         @Test
-        @MainActor func futureAsynchronousExecutesAsyncCode() async {
+        @MainActor func `future asynchronous executes async code`() async {
             let publisher = Future<String, Error>.asynchronous {
                 try? await Task.sleep(for: .milliseconds(10))
                 return "async result"
@@ -207,7 +207,7 @@
         }
 
         @Test(.timeLimit(.minutes(1)))
-        @MainActor func futureAsynchronousIsCancelledWithItsLastSubscriber() async {
+        @MainActor func `future asynchronous is cancelled with its last subscriber`() async {
             let started = TestSignal()
             let cancelled = TestSignal()
             let publisher = Future<Int, Never>.asynchronous { () async -> Int in
@@ -226,7 +226,7 @@
         }
 
         @Test(.timeLimit(.minutes(1)))
-        @MainActor func futureAsynchronousKeepsRunningForRemainingSubscribers() async {
+        @MainActor func `future asynchronous keeps running for remaining subscribers`() async {
             let release = TestSignal()
             let publisher = Future<Bool, Never>.asynchronous { () async -> Bool in
                 await release.wait()

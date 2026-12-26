@@ -21,7 +21,7 @@ struct DeadlineTimeoutTests {
         }
     }
 
-    @Test func deadlineCancelsWorkWhenReached() async throws {
+    @Test func `deadline cancels work when reached`() async throws {
         let clock = ManualClock()
         let deadline = clock.now.advanced(by: .seconds(5))
         let task = Task {
@@ -39,7 +39,7 @@ struct DeadlineTimeoutTests {
         #expect(clock.sleepingCount == 0)
     }
 
-    @Test func deadlineDoesNotAffectWorkThatFinishesFirst() async throws {
+    @Test func `deadline does not affect work that finishes first`() async throws {
         let clock = ManualClock()
         let deadline = clock.now.advanced(by: .seconds(5))
         let task = Task {
@@ -54,7 +54,7 @@ struct DeadlineTimeoutTests {
         #expect(clock.sleepingCount == 0)
     }
 
-    @Test func stepsSharingOneDeadlineShareOneCutOff() async throws {
+    @Test func `steps sharing one deadline share one cut off`() async throws {
         let clock = ManualClock()
         let deadline = clock.now.advanced(by: .seconds(5))
         let step = AsyncOperation {
@@ -71,7 +71,7 @@ struct DeadlineTimeoutTests {
         await expectTimedOut { try await task.value }
     }
 
-    @Test func deadlineAlreadyPassedTimesOutWithoutRunningWork() async {
+    @Test func `deadline already passed times out without running work`() async {
         let clock = ManualClock()
         clock.advance(by: .seconds(10))
         let started = Counter()
@@ -83,7 +83,7 @@ struct DeadlineTimeoutTests {
         #expect(await started.value == 0)
     }
 
-    @Test func deadlineAlreadyPassedStillReportsParentCancellation() async {
+    @Test func `deadline already passed still reports parent cancellation`() async {
         let clock = ManualClock()
         clock.advance(by: .seconds(10))
         let cancelled = Task {
@@ -97,7 +97,7 @@ struct DeadlineTimeoutTests {
         await #expect(throws: CancellationError.self) { try await cancelled.value }
     }
 
-    @Test func continuousClockConvenienceTimesOutPastDeadline() async {
+    @Test func `continuous clock convenience times out past deadline`() async {
         let operation = AsyncOperation {
             try await Task.sleep(for: .seconds(60))
             return 1
@@ -105,7 +105,7 @@ struct DeadlineTimeoutTests {
         await expectTimedOut { try await operation.execute() }
     }
 
-    @Test func durationFormThrowsTimedOut() async throws {
+    @Test func `duration form throws timed out`() async throws {
         let clock = ManualClock()
         let task = Task {
             try await AsyncOperation {
@@ -118,7 +118,7 @@ struct DeadlineTimeoutTests {
         await expectTimedOut { try await task.value }
     }
 
-    @Test func taskReturnsDefaultAtDeadline() async throws {
+    @Test func `task returns default at deadline`() async throws {
         let clock = ManualClock()
         let deadline = clock.now.advanced(by: .seconds(5))
         let task = Task {
@@ -133,7 +133,7 @@ struct DeadlineTimeoutTests {
         #expect(clock.sleepingCount == 0)
     }
 
-    @Test func cancellingTheCallerReturnsTheTasksOwnResult() async throws {
+    @Test func `cancelling the caller returns the tasks own result`() async throws {
         let clock = ManualClock()
         let task = Task {
             await AsyncTask {
@@ -151,7 +151,7 @@ struct DeadlineTimeoutTests {
         #expect(clock.now.offset == .zero)
     }
 
-    @Test func taskReturnsDefaultWhenDeadlineAlreadyPassed() async {
+    @Test func `task returns default when deadline already passed`() async {
         let clock = ManualClock()
         clock.advance(by: .seconds(10))
         let result = await AsyncTask { 42 }

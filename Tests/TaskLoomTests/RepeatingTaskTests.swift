@@ -35,7 +35,7 @@ private actor RepeatingTaskTracker {
 
     // MARK: - Basic Execution
 
-    @Test func repeatingTaskExecutesMultipleTimes() async {
+    @Test func `repeating task executes multiple times`() async {
         let tracker = RepeatingTaskTracker(maxExecutions: 3)
 
         let task = RepeatingTask(interval: 0) {
@@ -48,7 +48,7 @@ private actor RepeatingTaskTracker {
         #expect(count == 3)
     }
 
-    @Test func repeatingTaskStopsWhenHandlerReturnsFalse() async {
+    @Test func `repeating task stops when handler returns false`() async {
         let tracker = RepeatingTaskTracker(maxExecutions: 5)
 
         let task = RepeatingTask(interval: 0) {
@@ -61,7 +61,7 @@ private actor RepeatingTaskTracker {
         #expect(count == 5)
     }
 
-    @Test func repeatingTaskExecutesOnceWhenReturningFalseImmediately() async {
+    @Test func `repeating task executes once when returning false immediately`() async {
         let tracker = RepeatingTaskTracker(maxExecutions: 1)
 
         let task = RepeatingTask(interval: 0) {
@@ -75,7 +75,7 @@ private actor RepeatingTaskTracker {
     }
 
     @Test
-    @MainActor func repeatingTaskExecutesOnMainActor() async {
+    @MainActor func `repeating task executes on main actor`() async {
         var executedOnMain = false
 
         let task = RepeatingTask(interval: 0) {
@@ -90,7 +90,7 @@ private actor RepeatingTaskTracker {
 
     // MARK: - Interval Timing
 
-    @Test func repeatingTaskRespectsInterval() async {
+    @Test func `repeating task respects interval`() async {
         let tracker = RepeatingTaskTracker(maxExecutions: 3)
 
         let task = RepeatingTask(interval: 0.03) {
@@ -113,7 +113,7 @@ private actor RepeatingTaskTracker {
         }
     }
 
-    @Test func repeatingTaskWithZeroIntervalExecutesQuickly() async {
+    @Test func `repeating task with zero interval executes quickly`() async {
         let tracker = RepeatingTaskTracker(maxExecutions: 5)
         let startTime = Date()
 
@@ -130,7 +130,7 @@ private actor RepeatingTaskTracker {
         #expect(elapsed < 0.5) // Should complete quickly with zero interval
     }
 
-    @Test @MainActor func zeroIntervalLetsOtherMainActorWorkRun() async {
+    @Test @MainActor func `zero interval lets other main actor work run`() async {
         var otherWorkRan = false
         var iterations = 0
         let task = RepeatingTask(interval: 0) {
@@ -145,7 +145,7 @@ private actor RepeatingTaskTracker {
 
     // MARK: - Cancellation
 
-    @Test func repeatingTaskCanBeCancelled() async {
+    @Test func `repeating task can be cancelled`() async {
         let tracker = RepeatingTaskTracker(maxExecutions: 100)
         let started = TestSignal()
 
@@ -172,7 +172,7 @@ private actor RepeatingTaskTracker {
         #expect(count > 0) // But should have run at least once
     }
 
-    @Test func repeatingTaskCanBeCancelledDuringInterval() async {
+    @Test func `repeating task can be cancelled during interval`() async {
         let tracker = RepeatingTaskTracker(maxExecutions: 100)
         let started = TestSignal()
 
@@ -192,7 +192,7 @@ private actor RepeatingTaskTracker {
         #expect(count <= 1) // Should have executed at most once
     }
 
-    @Test func repeatingTaskCanBeCancelledImmediately() async {
+    @Test func `repeating task can be cancelled immediately`() async {
         let tracker = RepeatingTaskTracker(maxExecutions: 100)
 
         let task = RepeatingTask(interval: 0.1) {
@@ -212,7 +212,7 @@ private actor RepeatingTaskTracker {
 
     // MARK: - Priority
 
-    @Test func repeatingTaskDefaultsToLowPriority() async {
+    @Test func `repeating task defaults to low priority`() async {
         // RepeatingTask defaults to .low priority per implementation
         let tracker = RepeatingTaskTracker(maxExecutions: 1)
 
@@ -226,7 +226,7 @@ private actor RepeatingTaskTracker {
         #expect(count == 1)
     }
 
-    @Test func repeatingTaskRespectsCustomPriority() async {
+    @Test func `repeating task respects custom priority`() async {
         let tracker = RepeatingTaskTracker(maxExecutions: 1)
 
         let task = RepeatingTask(priority: .high, interval: 0) {
@@ -241,7 +241,7 @@ private actor RepeatingTaskTracker {
 
     // MARK: - Return Type
 
-    @Test func repeatingTaskReturnsNonThrowingTask() async {
+    @Test func `repeating task returns non throwing task`() async {
         let task = RepeatingTask(interval: 0) {
             false // Execute once
         }

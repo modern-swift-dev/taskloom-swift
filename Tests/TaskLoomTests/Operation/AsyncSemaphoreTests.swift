@@ -38,7 +38,7 @@ private actor ConcurrencyTracker {
 
     // MARK: - Basic Properties
 
-    @Test func initializesWithCorrectLimit() async {
+    @Test func `initializes with correct limit`() async {
         let semaphore = AsyncSemaphore(limit: 5)
 
         let limit = await semaphore.limit
@@ -48,7 +48,7 @@ private actor ConcurrencyTracker {
         #expect(available == 5)
     }
 
-    @Test func hasAvailablePermitsWhenNotFull() async {
+    @Test func `has available permits when not full`() async {
         let semaphore = AsyncSemaphore(limit: 2)
 
         let hasPermits = await semaphore.hasAvailablePermits
@@ -57,7 +57,7 @@ private actor ConcurrencyTracker {
 
     // MARK: - Wait and Signal
 
-    @Test func waitDecrementsAvailablePermits() async throws {
+    @Test func `wait decrements available permits`() async throws {
         let semaphore = AsyncSemaphore(limit: 3)
 
         try await semaphore.wait()
@@ -69,7 +69,7 @@ private actor ConcurrencyTracker {
         #expect(available2 == 1)
     }
 
-    @Test func signalIncrementsAvailablePermits() async throws {
+    @Test func `signal increments available permits`() async throws {
         let semaphore = AsyncSemaphore(limit: 2)
 
         try await semaphore.wait()
@@ -83,7 +83,7 @@ private actor ConcurrencyTracker {
         #expect(afterSignal == 1)
     }
 
-    @Test func signalDoesNotExceedLimit() async {
+    @Test func `signal does not exceed limit`() async {
         let semaphore = AsyncSemaphore(limit: 2)
 
         // Signal without any wait
@@ -97,7 +97,7 @@ private actor ConcurrencyTracker {
 
     // MARK: - withPermit
 
-    @Test func withPermitExecutesOperation() async throws {
+    @Test func `with permit executes operation`() async throws {
         let semaphore = AsyncSemaphore(limit: 1)
 
         let result = try await semaphore.withPermit {
@@ -107,7 +107,7 @@ private actor ConcurrencyTracker {
         #expect(result == 42)
     }
 
-    @Test func withPermitReleasesOnCompletion() async throws {
+    @Test func `with permit releases on completion`() async throws {
         let semaphore = AsyncSemaphore(limit: 1)
 
         _ = try await semaphore.withPermit {
@@ -118,7 +118,7 @@ private actor ConcurrencyTracker {
         #expect(available == 1)
     }
 
-    @Test func withPermitReleasesOnError() async {
+    @Test func `with permit releases on error`() async {
         struct TestError: Error {}
         let semaphore = AsyncSemaphore(limit: 1)
 
@@ -134,7 +134,7 @@ private actor ConcurrencyTracker {
         #expect(available == 1)
     }
 
-    @Test func withPermitAcceptsNonThrowingWork() async throws {
+    @Test func `with permit accepts non throwing work`() async throws {
         let semaphore = AsyncSemaphore(limit: 1)
 
         let result = try await semaphore.withPermit {
@@ -149,7 +149,7 @@ private actor ConcurrencyTracker {
 
     // MARK: - Concurrency Limiting
 
-    @Test func limitsConcurrentExecutions() async throws {
+    @Test func `limits concurrent executions`() async throws {
         let semaphore = AsyncSemaphore(limit: 2)
         let tracker = ConcurrencyTracker()
 
@@ -173,7 +173,7 @@ private actor ConcurrencyTracker {
         #expect(completed == 5)
     }
 
-    @Test func waitingCountTracksWaiters() async throws {
+    @Test func `waiting count tracks waiters`() async throws {
         let semaphore = AsyncSemaphore(limit: 1)
 
         // Acquire the only permit
@@ -214,7 +214,7 @@ private actor ConcurrencyTracker {
 
     // MARK: - FIFO Order
 
-    @Test func resumesWaitersInFIFOOrder() async throws {
+    @Test func `resumes waiters in FIFO order`() async throws {
         let semaphore = AsyncSemaphore(limit: 1)
         let tracker = ConcurrencyTracker()
 
@@ -252,7 +252,7 @@ private actor ConcurrencyTracker {
 
     // MARK: - Integration
 
-    @Test func worksWithAsyncOperation() async throws {
+    @Test func `works with async operation`() async throws {
         let semaphore = AsyncSemaphore(limit: 2)
         let tracker = ConcurrencyTracker()
 

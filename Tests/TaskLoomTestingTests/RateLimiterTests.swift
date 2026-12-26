@@ -3,7 +3,7 @@ import TaskLoomTesting
 import Testing
 
 @Suite(.timeLimit(.minutes(1))) struct RateLimiterTests {
-    @Test func burstTokensAreAvailableImmediately() async throws {
+    @Test func `burst tokens are available immediately`() async throws {
         let clock = ManualClock()
         let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 3, clock: clock)
         for _ in 0 ..< 3 {
@@ -13,7 +13,7 @@ import Testing
         #expect(await limiter.waitingCount == 0)
     }
 
-    @Test func acquireAfterBurstWaitsForOneRefillInterval() async throws {
+    @Test func `acquire after burst waits for one refill interval`() async throws {
         let clock = ManualClock()
         let limiter = RateLimiter(rate: 3, per: .seconds(1), burst: 1, clock: clock)
         try await limiter.acquire()
@@ -31,7 +31,7 @@ import Testing
         #expect(await limiter.waitingCount == 0)
     }
 
-    @Test func refillIsCappedAtBurstAfterLongIdle() async throws {
+    @Test func `refill is capped at burst after long idle`() async throws {
         let clock = ManualClock()
         let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 2, clock: clock)
         try await limiter.acquire()
@@ -50,7 +50,7 @@ import Testing
         #expect(try await task.value == .seconds(61))
     }
 
-    @Test func fractionalRefillsAddUpWithoutDrift() async throws {
+    @Test func `fractional refills add up without drift`() async throws {
         let clock = ManualClock()
         let limiter = RateLimiter(rate: 3, per: .seconds(1), burst: 2, clock: clock)
         try await limiter.acquire()
@@ -75,7 +75,7 @@ import Testing
         }
     }
 
-    @Test func lateWakeUpStartsAtMostBurstWaiters() async throws {
+    @Test func `late wake up starts at most burst waiters`() async throws {
         let clock = ManualClock()
         let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 2, clock: clock)
         try await limiter.acquire()
@@ -100,7 +100,7 @@ import Testing
         }
     }
 
-    @Test func waitersAreServedInArrivalOrder() async throws {
+    @Test func `waiters are served in arrival order`() async throws {
         let clock = ManualClock()
         let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 1, clock: clock)
         try await limiter.acquire()
@@ -117,7 +117,7 @@ import Testing
         }
     }
 
-    @Test func laterCallerDoesNotOvertakeQueuedWaiter() async throws {
+    @Test func `later caller does not overtake queued waiter`() async throws {
         let manual = ManualClock()
         let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 1, clock: LateWakingClock(base: manual))
         try await limiter.acquire()
@@ -136,7 +136,7 @@ import Testing
         try await later.value
     }
 
-    @Test func cancelledHeadWaiterThrowsAndNextWaiterIsServedOnTime() async throws {
+    @Test func `cancelled head waiter throws and next waiter is served on time`() async throws {
         let clock = ManualClock()
         let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 1, clock: clock)
         try await limiter.acquire()
@@ -155,7 +155,7 @@ import Testing
         #expect(try await next.value == .seconds(1))
     }
 
-    @Test func cancellingTheOnlyWaiterKeepsItsToken() async throws {
+    @Test func `cancelling the only waiter keeps its token`() async throws {
         let clock = ManualClock()
         let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 1, clock: clock)
         try await limiter.acquire()
@@ -173,7 +173,7 @@ import Testing
         try await afterRefill.value
     }
 
-    @Test func alreadyCancelledCallerThrowsWithoutTakingToken() async throws {
+    @Test func `already cancelled caller throws without taking token`() async throws {
         let clock = ManualClock()
         let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 1, clock: clock)
         let cancelled = Task {
@@ -186,7 +186,7 @@ import Testing
         #expect(await limiter.waitingCount == 0)
     }
 
-    @Test func limitedOperationStartsWhenTokenIsAvailable() async throws {
+    @Test func `limited operation starts when token is available`() async throws {
         let clock = ManualClock()
         let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 1, clock: clock)
         let operation = AsyncOperation { clock.now.offset }.limited(by: limiter)
@@ -197,7 +197,7 @@ import Testing
         #expect(try await second.value == .seconds(1))
     }
 
-    @Test func limitedTaskStartsWhenTokenIsAvailable() async throws {
+    @Test func `limited task starts when token is available`() async throws {
         let clock = ManualClock()
         let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 1, clock: clock)
         let operation = AsyncTask { clock.now.offset }.limited(by: limiter)
@@ -208,7 +208,7 @@ import Testing
         #expect(try await second.value == .seconds(1))
     }
 
-    @Test func traceShowsWaitingForPermitWhileWaitingForToken() async throws {
+    @Test func `trace shows waiting for permit while waiting for token`() async throws {
         let clock = ManualClock()
         let recorder = OperationTraceRecorder(recordsEvents: true)
         let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 1, clock: clock)
@@ -224,7 +224,7 @@ import Testing
         #expect(await recorder.events().map(\.kind) == [.started, .waitingForPermit, .acquiredPermit, .succeeded])
     }
 
-    @Test func traceReportsCancelledTokenWait() async throws {
+    @Test func `trace reports cancelled token wait`() async throws {
         let recorder = OperationTraceRecorder(recordsEvents: true)
         let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 1, clock: ManualClock())
         try await limiter.acquire()

@@ -3,7 +3,7 @@ import TaskLoomTesting
 import Testing
 
 struct ManualClockTests {
-    @Test func deadlinesAndCancellation() async throws {
+    @Test func `deadlines and cancellation`() async throws {
         let clock = ManualClock()
         let first = Task { try await clock.sleep(for: .seconds(2)) }
         let second = Task { try await clock.sleep(for: .seconds(5)) }
@@ -17,7 +17,7 @@ struct ManualClockTests {
         #expect(clock.sleepingCount == 0)
     }
 
-    @Test func cancelledBeforeRegistering() async {
+    @Test func `cancelled before registering`() async {
         let clock = ManualClock()
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
@@ -27,7 +27,7 @@ struct ManualClockTests {
         #expect(clock.sleepingCount == 0)
     }
 
-    @Test func observerCancellation() async {
+    @Test func `observer cancellation`() async {
         let clock = ManualClock()
         let observer = Task { try await clock.waitUntilSleeping() }
         observer.cancel()
@@ -35,7 +35,7 @@ struct ManualClockTests {
     }
 
     /// Resuming sleepers under the clock's lock used to deadlock against cancellation within a few dozen rounds.
-    @Test(.timeLimit(.minutes(1))) func advancingWhileCancellingDoesNotDeadlock() async throws {
+    @Test(.timeLimit(.minutes(1))) func `advancing while cancelling does not deadlock`() async throws {
         for _ in 0 ..< 1000 {
             let clock = ManualClock()
             let sleepers = (0 ..< 8).map { _ in Task { try? await clock.sleep(for: .seconds(1)) } }
@@ -53,7 +53,7 @@ struct ManualClockTests {
         }
     }
 
-    @Test @MainActor func delayedTaskUsesClock() async throws {
+    @Test @MainActor func `delayed task uses clock`() async throws {
         let clock = ManualClock()
         var called = false
         let task = DelayedTask(delay: .seconds(3), clock: clock) { called = true }
@@ -64,7 +64,7 @@ struct ManualClockTests {
         #expect(called)
     }
 
-    @Test @MainActor func cancelledDelayDoesNotInvokeHandler() async throws {
+    @Test @MainActor func `cancelled delay does not invoke handler`() async throws {
         let clock = ManualClock()
         var called = false
         let task = DelayedTask(delay: .seconds(3), clock: clock) { called = true }
@@ -75,7 +75,7 @@ struct ManualClockTests {
         #expect(clock.sleepingCount == 0)
     }
 
-    @Test @MainActor func repeatingTaskUsesClockForEveryIteration() async throws {
+    @Test @MainActor func `repeating task uses clock for every iteration`() async throws {
         let clock = ManualClock()
         var iterations = 0
         let task = RepeatingTask(interval: .seconds(1), clock: clock) {
@@ -91,7 +91,7 @@ struct ManualClockTests {
         #expect(iterations == 2)
     }
 
-    @Test func timeoutUsesClock() async throws {
+    @Test func `timeout uses clock`() async throws {
         let clock = ManualClock()
         let task = Task {
             await AsyncTask {

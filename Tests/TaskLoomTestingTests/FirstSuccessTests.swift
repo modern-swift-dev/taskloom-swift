@@ -12,7 +12,7 @@ struct FirstSuccessTests {
         }
     }
 
-    @Test func firstSuccessWinsOverEarlierFailure() async throws {
+    @Test func `first success wins over earlier failure`() async throws {
         let clock = ManualClock()
         let task = Task {
             try await AsyncOperation<Int>.firstSuccess([
@@ -28,7 +28,7 @@ struct FirstSuccessTests {
         #expect(try await task.value == 7)
     }
 
-    @Test func allFailuresAreReportedInInputOrder() async throws {
+    @Test func `all failures are reported in input order`() async throws {
         let clock = ManualClock()
         let completions = Recorder()
         let task = Task {
@@ -67,7 +67,7 @@ struct FirstSuccessTests {
         #expect(await completions.events == ["third", "second", "first"])
     }
 
-    @Test func losersAreCancelledOnFirstSuccess() async throws {
+    @Test func `losers are cancelled on first success`() async throws {
         let clock = ManualClock()
         let cancelled = Recorder()
         let task = Task {
@@ -94,7 +94,7 @@ struct FirstSuccessTests {
         #expect(clock.sleepingCount == 0)
     }
 
-    @Test func parentCancellationThrowsCancellationErrorNotAllFailed() async throws {
+    @Test func `parent cancellation throws cancellation error not all failed`() async throws {
         let clock = ManualClock()
         let task = Task {
             try await AsyncOperation<Int>.firstSuccess([

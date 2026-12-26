@@ -6,7 +6,7 @@
     import Testing
 
     @Suite(.serialized) struct NotificationTests {
-        @Test func publisherFiltersObjectAndReceivesPostedNotification() {
+        @Test func `publisher filters object and receives posted notification`() {
             let name = Notification.Name(UUID().uuidString)
             let expectedObject = NSObject()
             let otherObject = NSObject()
@@ -22,7 +22,7 @@
             withExtendedLifetime(subscription) {}
         }
 
-        @Test func postPreservesUserInfo() {
+        @Test func `post preserves user info`() {
             let name = Notification.Name(UUID().uuidString)
             let value = Mutex<String?>(nil)
             let subscription = name.publisher().sink { notification in

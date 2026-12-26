@@ -28,12 +28,12 @@ private actor ExecutionTracker {
 
     // MARK: - Basic Execution
 
-    @Test func taskExecutesSuccessfully() async {
+    @Test func `task executes successfully`() async {
         let result = await AsyncTask { "success" }.execute()
         #expect(result == "success")
     }
 
-    @Test func taskExecutesAsyncWork() async {
+    @Test func `task executes async work`() async {
         let result = await AsyncTask {
             try? await Task.sleep(for: .milliseconds(10))
             return 42
@@ -44,7 +44,7 @@ private actor ExecutionTracker {
 
     // MARK: - Timeout
 
-    @Test func timeoutReturnsResultWhenFast() async {
+    @Test func `timeout returns result when fast`() async {
         let result = await AsyncTask {
             try? await Task.sleep(for: .milliseconds(10))
             return "fast"
@@ -55,7 +55,7 @@ private actor ExecutionTracker {
         #expect(result == "fast")
     }
 
-    @Test func timeoutReturnsDefaultWhenSlow() async {
+    @Test func `timeout returns default when slow`() async {
         let result = await AsyncTask {
             try? await Task.sleep(for: .seconds(10))
             return "slow"
@@ -68,7 +68,7 @@ private actor ExecutionTracker {
 
     // MARK: - Rate Limiting
 
-    @Test func limitedBySemaphore() async throws {
+    @Test func `limited by semaphore`() async throws {
         let semaphore = AsyncSemaphore(limit: 2)
         let tracker = ExecutionTracker()
 
@@ -94,7 +94,7 @@ private actor ExecutionTracker {
 
     // MARK: - Lifecycle Hooks
 
-    @Test func onCompleteCalledWithResult() async {
+    @Test func `on complete called with result`() async {
         let tracker = ExecutionTracker()
 
         let result = await AsyncTask { "value" }
@@ -108,7 +108,7 @@ private actor ExecutionTracker {
 
     // MARK: - Transformation
 
-    @Test func mapTransformsResult() async {
+    @Test func `map transforms result`() async {
         let result = await AsyncTask { 5 }
             .map { $0 * 2 }
             .execute()
@@ -116,7 +116,7 @@ private actor ExecutionTracker {
         #expect(result == 10)
     }
 
-    @Test func flatMapChainsTask() async {
+    @Test func `flat map chains task`() async {
         let result = await AsyncTask { 5 }
             .flatMap { value in
                 AsyncTask { value * 3 }
@@ -128,14 +128,14 @@ private actor ExecutionTracker {
 
     // MARK: - Static Constructors
 
-    @Test func justReturnsValue() async {
+    @Test func `just returns value`() async {
         let result = await AsyncTask.just(42).execute()
         #expect(result == 42)
     }
 
     // MARK: - Race
 
-    @Test func raceReturnsFirstToComplete() async {
+    @Test func `race returns first to complete`() async {
         let result = await AsyncTask.race([
             AsyncTask {
                 try? await Task.sleep(for: .milliseconds(100))
@@ -152,7 +152,7 @@ private actor ExecutionTracker {
 
     // MARK: - All
 
-    @Test func allCollectsResults() async {
+    @Test func `all collects results`() async {
         let results = await AsyncTask.all([
             AsyncTask { 1 },
             AsyncTask { 2 },
@@ -162,7 +162,7 @@ private actor ExecutionTracker {
         #expect(results == [1, 2, 3])
     }
 
-    @Test func allPreservesOrder() async {
+    @Test func `all preserves order`() async {
         let results = await AsyncTask.all([
             AsyncTask {
                 try? await Task.sleep(for: .milliseconds(30))
@@ -183,13 +183,13 @@ private actor ExecutionTracker {
 
     // MARK: - Conversion
 
-    @Test func toOperationConverts() async throws {
+    @Test func `to operation converts`() async throws {
         let operation = AsyncTask { 42 }.toOperation()
         let result = try await operation.execute()
         #expect(result == 42)
     }
 
-    @Test func operationToTaskWithDefaultOnFailure() async {
+    @Test func `operation to task with default on failure`() async {
         struct TestError: Error {}
 
         let task = AsyncOperation<Int> { throw TestError() }
@@ -199,7 +199,7 @@ private actor ExecutionTracker {
         #expect(result == 99)
     }
 
-    @Test func operationToTaskWithDefaultClosure() async {
+    @Test func `operation to task with default closure`() async {
         struct TestError: Error {}
 
         let task = AsyncOperation<Int> { throw TestError() }
@@ -209,7 +209,7 @@ private actor ExecutionTracker {
         #expect(result == 42)
     }
 
-    @Test func operationToTaskSucceedsWithoutDefault() async {
+    @Test func `operation to task succeeds without default`() async {
         let task = AsyncOperation<Int> { 100 }
             .toTask(default: 0)
 

@@ -18,7 +18,7 @@ private actor ConcurrentMapTracker {
 }
 
 struct ConcurrentMapTests {
-    @Test func boundsWorkAndPreservesInputOrder() async throws {
+    @Test func `bounds work and preserves input order`() async throws {
         let started = (0 ..< 4).map { _ in TestSignal() }
         let release = (0 ..< 4).map { _ in TestSignal() }
         let tracker = ConcurrentMapTracker()
@@ -44,7 +44,7 @@ struct ConcurrentMapTests {
         #expect(await tracker.maximum == 2)
     }
 
-    @Test func retainsOptionalOutputsAndHandlesEmptyCollections() async throws {
+    @Test func `retains optional outputs and handles empty collections`() async throws {
         let values = try await [1, 2].concurrentMap(maxConcurrency: 10) { value -> Int? in
             value == 1 ? nil : value
         }
@@ -53,7 +53,7 @@ struct ConcurrentMapTests {
         #expect(empty.isEmpty)
     }
 
-    @Test func failureCancelsSiblingAndStopsScheduling() async {
+    @Test func `failure cancels sibling and stops scheduling`() async {
         enum Failure: Error { case expected }
         let siblingStarted = TestSignal()
         let siblingCancelled = TestSignal()
@@ -82,7 +82,7 @@ struct ConcurrentMapTests {
         #expect(await tracker.started.sorted() == [0, 1])
     }
 
-    @Test func cancellationDoesNotScheduleMoreWork() async {
+    @Test func `cancellation does not schedule more work`() async {
         let started = TestSignal()
         let release = TestSignal()
         let tracker = ConcurrentMapTracker()
@@ -108,7 +108,7 @@ struct ConcurrentMapTests {
 }
 
 struct ConcurrentForEachTests {
-    @Test func visitsEveryElement() async throws {
+    @Test func `visits every element`() async throws {
         let tracker = ConcurrentMapTracker()
         try await Array(0 ..< 5).concurrentForEach(maxConcurrency: 2) { value in
             await tracker.start(value)
@@ -117,7 +117,7 @@ struct ConcurrentForEachTests {
         #expect(await tracker.started.sorted() == [0, 1, 2, 3, 4])
     }
 
-    @Test func boundsConcurrentBodies() async throws {
+    @Test func `bounds concurrent bodies`() async throws {
         let started = (0 ..< 4).map { _ in TestSignal() }
         let release = (0 ..< 4).map { _ in TestSignal() }
         let tracker = ConcurrentMapTracker()

@@ -2,7 +2,7 @@ import TaskLoom
 import Testing
 
 @MainActor struct LatestTaskTests {
-    @Test func supersededWorkCannotDeliverEvenWhenItIgnoresCancellation() async {
+    @Test func `superseded work cannot deliver even when it ignores cancellation`() async {
         let latest = LatestTask()
         let firstStarted = TestSignal()
         let releaseFirst = TestSignal()
@@ -30,7 +30,7 @@ import Testing
         #expect(!latest.isRunning)
     }
 
-    @Test func explicitCancellationSuppressesDelivery() async {
+    @Test func `explicit cancellation suppresses delivery`() async {
         let latest = LatestTask()
         let started = TestSignal()
         let release = TestSignal()
@@ -47,7 +47,7 @@ import Testing
         #expect(!delivered)
     }
 
-    @Test func deliversFailureButSuppressesCancellationErrors() async {
+    @Test func `delivers failure but suppresses cancellation errors`() async {
         enum Failure: Error { case expected }
         let latest = LatestTask()
         var receivedFailure = false
@@ -69,7 +69,7 @@ import Testing
         #expect(!latest.isRunning)
     }
 
-    @Test func completionCanSubmitAnotherRequest() async {
+    @Test func `completion can submit another request`() async {
         let latest = LatestTask()
         var second: Task<Void, Never>?
         var received: [Int] = []

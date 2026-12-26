@@ -35,7 +35,7 @@ private actor UITaskTracker {
 
 @Suite(.serialized) struct UITaskTests {
 
-    @Test func uiTaskExecutesHandler() async {
+    @Test func `ui task executes handler`() async {
         let tracker = UITaskTracker()
 
         let task = UITask {
@@ -48,7 +48,7 @@ private actor UITaskTracker {
     }
 
     @Test
-    @MainActor func uiTaskExecutesOnMainActor() async {
+    @MainActor func `ui task executes on main actor`() async {
         // UITask handlers are annotated with @MainActor, so they execute on the main actor
         // We verify this by checking that MainActor.assertIsolated() doesn't crash
         var didExecute = false
@@ -63,7 +63,7 @@ private actor UITaskTracker {
         #expect(didExecute)
     }
 
-    @Test func uiTaskCanBeCancelled() async {
+    @Test func `ui task can be cancelled`() async {
         let task = UITask {
             try? await Task.sleep(for: .milliseconds(100))
         }
@@ -74,7 +74,7 @@ private actor UITaskTracker {
         #expect(task.isCancelled)
     }
 
-    @Test func uiTaskReturnsTaskHandle() async {
+    @Test func `ui task returns task handle`() async {
         let task = UITask {
             // Empty handler
         }
@@ -84,7 +84,7 @@ private actor UITaskTracker {
         await task.value
     }
 
-    @Test func uiTaskWithDifferentPriorities() async {
+    @Test func `ui task with different priorities`() async {
         let tracker = UITaskTracker()
 
         // Create tasks with different priorities
@@ -105,7 +105,7 @@ private actor UITaskTracker {
         #expect(order.contains("high"))
     }
 
-    @Test func uiTaskAsyncCallback() async {
+    @Test func `ui task async callback`() async {
         let tracker = UITaskTracker()
 
         let task = UITask {
@@ -123,7 +123,7 @@ private actor UITaskTracker {
     }
 
     @Test
-    @MainActor func uiTaskCallbackTypes() async {
+    @MainActor func `ui task callback types`() async {
         // Test UITaskCallback (sync)
         let syncCallback: UITaskCallback = {
             // This is a sync MainActor callback
