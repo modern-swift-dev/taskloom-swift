@@ -330,8 +330,9 @@ import Testing
             clock.advance(by: .seconds(1))
             try await waitForWaitingCount(2, on: limiter)
             try await clock.waitUntilSleeping()
-            first.cancel()
+            // Cancelling first would let the first waiter return its token in time for the second one.
             clock.advance(by: .seconds(1))
+            first.cancel()
             _ = await first.result
             while await limiter.waitingCount == 2 {
                 try Task.checkCancellation()
@@ -407,18 +408,19 @@ import Testing
                 }
             }
             while finished.load(ordering: .sequentiallyConsistent) < callers.count {
-                // Every caller is either finished or queued, and the limiter is asleep until the next token.
-                let waiting = await limiter.waitingCount
-                guard waiting + finished.load(ordering: .sequentiallyConsistent) == callers.count,
-                      waiting == 0 || clock.sleepingCount > 0 else {
+                // Moves the clock only once every served caller has recorded its start. The order matters: nobody
+                // is served while the limiter sleeps, so the counts cannot change after the first check.
+                guard clock.sleepingCount > 0,
+                      await limiter.waitingCount + finished.load(ordering: .sequentiallyConsistent) == callers.count else {
                     try Task.checkCancellation()
                     await Task.yield()
                     continue
                 }
-                if Bool.random() {
-                    callers.randomElement()?.cancel()
-                }
+                let cancelled = Bool.random() ? callers.randomElement() : nil
+                cancelled?.cancel()
                 clock.advance(by: .milliseconds(Int.random(in: 1 ... 900)))
+                // A token it gives back may serve another caller.
+                _ = await cancelled?.result
             }
             let times = starts.withLock { $0 }.sorted()
             for first in times.indices {
