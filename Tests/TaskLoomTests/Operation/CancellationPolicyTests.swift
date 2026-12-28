@@ -112,6 +112,21 @@ struct CancellationPolicyTests {
         #expect(await counter.value == 0)
     }
 
+    @Test func `fallback calls a function when success is any sendable`() async throws {
+        let failing = AsyncOperation<any Sendable>.fail(PolicyFailure())
+        #expect(try await failing.fallback(loadNumber).execute() as? Int == 7)
+        #expect(try await failing.fallback(loadAnySendable).execute() as? Int == 8)
+        let stored: @Sendable () async throws -> Int = { 9 }
+        #expect(try await failing.fallback(stored).execute() as? Int == 9)
+    }
+
+    @Test func `fallback accepts constants of any type`() async throws {
+        #expect(try await AsyncOperation<any Sendable>.fail(PolicyFailure()).fallback(1).execute() as? Int == 1)
+        #expect(try await AsyncOperation<Int>.fail(PolicyFailure()).fallback(2).execute() == 2)
+        #expect(try await AsyncOperation<Int?>.fail(PolicyFailure()).fallback(nil).execute() == nil)
+        #expect(try await AsyncOperation<Int>.fail(PolicyFailure()).fallback { 3 }.execute() == 3)
+    }
+
     @Test func `recovery receives ordinary failure`() async throws {
         let value = try await AsyncOperation<Int> { throw Failure.permanent }
             .recover { error in
@@ -136,4 +151,14 @@ struct CancellationPolicyTests {
         }
         #expect(try results[2].get() == 3)
     }
+}
+
+private struct PolicyFailure: Error {}
+
+@Sendable private func loadNumber() async -> Int {
+    7
+}
+
+@Sendable private func loadAnySendable() async -> any Sendable {
+    8
 }

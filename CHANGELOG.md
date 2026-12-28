@@ -33,6 +33,7 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 - Fixed `RateLimiter` crashing for very large `burst`, `rate`, or period values, such as a `burst` of `.max`.
 - Fixed `AsyncOperation.timeout` sometimes replacing the operation's own value or error with `CancellationError` when the caller was cancelled before the deadline.
 - Fixed `AsyncTask.timeout` returning the task's own result instead of the default when the caller was cancelled just after the deadline.
+- Fixed `AsyncOperation.fallback` returning a function passed to it instead of calling it when `Success` is `any Sendable`.
 
 ## 2.1.0 - 2026-12-24
 

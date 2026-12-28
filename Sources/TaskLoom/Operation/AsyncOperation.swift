@@ -184,6 +184,10 @@ public struct AsyncOperation<Success: Sendable>: Sendable {
     ///
     /// - Parameter value: The fallback value to use on failure.
     /// - Returns: A new operation that uses the fallback value on failure.
+    ///
+    /// A function is itself a valid value when `Success` is `any Sendable`. Disfavoring this overload makes
+    /// `fallback(load)` call the function instead of returning it.
+    @_disfavoredOverload
     public func fallback(_ value: Success) -> AsyncOperation<Success> {
         fallback { value }
     }
