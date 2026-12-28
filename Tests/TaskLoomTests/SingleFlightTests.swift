@@ -251,6 +251,37 @@ import Testing
         #expect(try await inner.value == 11)
     }
 
+    @Test func `flight can join another right after that one cancelled its call`() async throws {
+        for _ in 0 ..< 50 {
+            let flight = SingleFlight<String, Int>()
+            let outerLeft = TestSignal()
+            let innerJoined = TestSignal()
+            // The priorities let the inner operation continue before the cancelled call is cleaned up.
+            let outer = Task.detached(priority: .background) {
+                try await flight.run(key: "outer") {
+                    let nested = Task(priority: .high) {
+                        try await flight.run(key: "inner") {
+                            await outerLeft.wait()
+                            return try await flight.run(key: "outer") { -1 } + 1
+                        }
+                    }
+                    await innerJoined.wait()
+                    nested.cancel()
+                    await outerLeft.signal()
+                    // Stays in progress until the inner operation has joined.
+                    try await waitUntil { await flight.waiterCount(for: "outer") == 2 }
+                    return 10
+                }
+            }
+            try await waitUntil { await flight.waiterCount(for: "inner") == 1 }
+            let inner = Task { try await flight.run(key: "inner") { 0 } }
+            try await waitUntil { await flight.waiterCount(for: "inner") == 2 }
+            await innerJoined.signal()
+            #expect(try await inner.value == 11)
+            #expect(try await outer.value == 10)
+        }
+    }
+
     @Test func `independent flights can wait for one shared flight`() async throws {
         let flight = SingleFlight<String, Int>()
         let release = TestSignal()

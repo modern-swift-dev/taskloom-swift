@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// The flight whose operation the current task is running inside.
 /// Declared outside `SingleFlight` because generic types cannot have static stored properties.
@@ -35,8 +36,14 @@ private enum RunningFlight {
 /// task-local values. A call from such a task is treated as if the operation waited for it; use
 /// `Task.detached` if one must join a flight that waits for the operation.
 public actor SingleFlight<Key: Hashable & Sendable, Value: Sendable> {
+    /// Set as soon as a call is cancelled. Its waiter is removed only when the actor gets to it.
+    private final class Cancellation: Sendable {
+        let isRequested = Atomic(false)
+    }
+
     private struct Waiter {
         let continuation: CheckedContinuation<Value, any Error>
+        let cancellation: Cancellation
         /// The flight whose operation made the call, which waits for as long as this waiter does.
         let callingFlightID: UUID?
     }
@@ -78,11 +85,13 @@ public actor SingleFlight<Key: Hashable & Sendable, Value: Sendable> {
     ) async throws -> Value {
         precondition(isReflexive(key), "SingleFlight: the key is not equal to itself, so its flight could never be found again.")
         let waiterID = UUID()
+        let cancellation = Cancellation()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                join(key: key, waiterID: waiterID, continuation: continuation, operation: operation)
+                join(key: key, waiterID: waiterID, continuation: continuation, cancellation: cancellation, operation: operation)
             }
         } onCancel: {
+            cancellation.isRequested.store(true, ordering: .sequentiallyConsistent)
             Task { await self.cancelWaiter(waiterID, key: key) }
         }
     }
@@ -97,6 +106,7 @@ public actor SingleFlight<Key: Hashable & Sendable, Value: Sendable> {
         key: Key,
         waiterID: UUID,
         continuation: CheckedContinuation<Value, any Error>,
+        cancellation: Cancellation,
         operation: @escaping @Sendable () async throws -> Value
     ) {
         // A caller cancelled before registering never joins or starts a flight.
@@ -104,7 +114,7 @@ public actor SingleFlight<Key: Hashable & Sendable, Value: Sendable> {
             continuation.resume(throwing: CancellationError())
             return
         }
-        let waiter = Waiter(continuation: continuation, callingFlightID: RunningFlight.id)
+        let waiter = Waiter(continuation: continuation, cancellation: cancellation, callingFlightID: RunningFlight.id)
         if let flight = flights[key] {
             if let callingFlightID = waiter.callingFlightID {
                 precondition(
@@ -148,7 +158,9 @@ public actor SingleFlight<Key: Hashable & Sendable, Value: Sendable> {
             guard visited.insert(id).inserted, let flight = flights.values.first(where: { $0.id == id }) else {
                 continue
             }
-            pending += flight.waiters.values.compactMap(\.callingFlightID)
+            pending += flight.waiters.values
+                .filter { !$0.cancellation.isRequested.load(ordering: .sequentiallyConsistent) }
+                .compactMap(\.callingFlightID)
         }
         return false
     }
