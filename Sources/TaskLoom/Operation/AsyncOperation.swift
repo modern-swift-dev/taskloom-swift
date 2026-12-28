@@ -94,7 +94,7 @@ public struct AsyncOperation<Success: Sendable>: Sendable {
                 throw AsyncOperationError.timedOut
             }
 
-            let result = await value(before: deadline, clock: clock) { () -> Result<Success, any Error> in
+            let result = await runWork(until: deadline, clock: clock) { () -> Result<Success, any Error> in
                 do {
                     return .success(try await self.operation())
                 } catch {
@@ -184,7 +184,6 @@ public struct AsyncOperation<Success: Sendable>: Sendable {
     ///
     /// - Parameter value: The fallback value to use on failure.
     /// - Returns: A new operation that uses the fallback value on failure.
-    ///
     /// A function is itself a valid value when `Success` is `any Sendable`. Disfavoring this overload makes
     /// `fallback(load)` call the function instead of returning it.
     @_disfavoredOverload

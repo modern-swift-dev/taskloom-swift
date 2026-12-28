@@ -87,7 +87,7 @@ public struct AsyncTask<Success: Sendable>: Sendable {
                 return defaultValue
             }
 
-            return await value(before: deadline, clock: clock, of: self.task) ?? defaultValue
+            return await runWork(until: deadline, clock: clock, self.task) ?? defaultValue
         }
     }
 

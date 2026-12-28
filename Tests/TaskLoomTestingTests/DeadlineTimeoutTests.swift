@@ -138,10 +138,6 @@ struct DeadlineTimeoutTests {
         let task = Task {
             await AsyncTask {
                 try? await clock.sleep(for: .seconds(100))
-                // Outlast the cancelled timer, so its completion is always seen first.
-                for _ in 0 ..< 100 {
-                    await Task.yield()
-                }
                 return 42
             }.timeout(.seconds(5), clock: clock, default: 0).execute()
         }
@@ -159,7 +155,6 @@ struct DeadlineTimeoutTests {
             let task = Task {
                 try await AsyncOperation {
                     try? await clock.sleep(for: .seconds(100))
-                    await outlastCancelledTimer()
                     guard succeeds else {
                         throw Failure()
                     }
@@ -187,30 +182,40 @@ struct DeadlineTimeoutTests {
         await #expect(throws: CancellationError.self) { try await task.value }
     }
 
-    @Test func `cancelling the caller after the deadline still times out`() async throws {
+    @Test func `deadline passing just after the cancellation does not time out`() async throws {
         for _ in 0 ..< 50 {
             let clock = ManualClock()
             let work: @Sendable () async -> Int = {
                 try? await clock.sleep(for: .seconds(100))
-                await outlastCancelledTimer()
                 return 42
             }
             let task = Task { await AsyncTask(work).timeout(.seconds(5), clock: clock, default: 0).execute() }
             let operation = Task { try await AsyncOperation(work).timeout(.seconds(5), clock: clock).execute() }
             try await clock.waitUntilSleeping(count: 4)
-            // The timers are due but have not reported yet.
+            task.cancel()
+            operation.cancel()
+            clock.advance(by: .seconds(5))
+            #expect(await task.value == 42)
+            #expect(try await operation.value == 42)
+        }
+    }
+
+    @Test func `cancelling the caller after the deadline still times out`() async throws {
+        for _ in 0 ..< 500 {
+            let clock = ManualClock()
+            let work: @Sendable () async -> Int = {
+                try? await clock.sleep(for: .seconds(100))
+                return 42
+            }
+            let task = Task { await AsyncTask(work).timeout(.seconds(5), clock: clock, default: 0).execute() }
+            let operation = Task { try await AsyncOperation(work).timeout(.seconds(5), clock: clock).execute() }
+            try await clock.waitUntilSleeping(count: 4)
+            // The timers are due but may not have reported yet.
             clock.advance(by: .seconds(5))
             task.cancel()
             operation.cancel()
             #expect(await task.value == 0)
             await expectTimedOut { try await operation.value }
-        }
-    }
-
-    /// Runs longer than a cancelled timer takes to report, so its report is always seen first.
-    private func outlastCancelledTimer() async {
-        for _ in 0 ..< 1000 {
-            await Task.yield()
         }
     }
 
