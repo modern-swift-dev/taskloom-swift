@@ -27,7 +27,9 @@
 ///
 /// - If a caller is cancelled before its operation starts, the operation never
 ///   runs and the caller throws `CancellationError` immediately, without waiting
-///   for the running operation.
+///   for the running operation. One exception: an operation isolated to an actor, such as a
+///   `@MainActor` closure, may still begin if it is cancelled while it waits for that actor.
+///   `Task.isCancelled` is then already `true` inside it.
 /// - If a caller is cancelled while its operation runs, the operation's task is
 ///   cancelled. Cancellation is cooperative: the caller receives whatever the
 ///   operation returns or throws, and the next operation starts only after it
@@ -103,7 +105,9 @@ public actor AsyncOperationSerialQueue {
         }
         let task = Task {
             try await Self.$runningQueues.withValue(runningQueues.union([queueID])) {
-                try await operation()
+                // Cancellation may have arrived since the turn was granted, before this task got to run.
+                try Task.checkCancellation()
+                return try await operation()
             }
         }
         turn?.cancelOperation = { task.cancel() }

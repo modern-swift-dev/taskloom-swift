@@ -16,6 +16,7 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 - Fixed `Publisher.iterate` not compiling when a main-actor class or an actor called it on its own publisher. The handler now runs in the caller's isolation.
 - Fixed `Publishers.timer` never firing when it was created off the main thread with default arguments.
 - Fixed `receiveOnNormal()` and `subscribeOnNormal()` running at the sender's quality of service instead of the default one.
+- Fixed `AsyncOperationSerialQueue` sometimes running an operation that was cancelled, by its caller or by `cancelAll()`, just before it started.
 
 ## 2.1.0 - 2026-12-24
 

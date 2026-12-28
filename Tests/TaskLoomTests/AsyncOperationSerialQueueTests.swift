@@ -1,3 +1,6 @@
+import Dispatch
+import Foundation
+import Synchronization
 @testable import TaskLoom
 import Testing
 
@@ -212,6 +215,41 @@ import Testing
     }
 
     #if os(macOS) || os(Linux)
+        @Test func `caller cancelled between getting its turn and starting skips its operation`() async {
+            await #expect(processExitsWith: .success) {
+                await withOneFreeThread {
+                    for _ in 0 ..< 20 {
+                        let queue = AsyncOperationSerialQueue(name: "Cancel caller before start")
+                        let caller = Mutex<Task<Void, any Error>?>(nil)
+                        let task = Task.detached {
+                            // Created before the operation's own task, so it runs between the turn and the start.
+                            Task.detached {
+                                while caller.withLock({ $0 }) == nil {}
+                                caller.withLock { $0 }?.cancel()
+                            }
+                            try await queue.enqueue { precondition(!Task.isCancelled, "Started after cancellation") }
+                        }
+                        caller.withLock { $0 = task }
+                        _ = await task.result
+                    }
+                }
+            }
+        }
+
+        @Test func `cancel all between getting a turn and starting skips the operation`() async {
+            await #expect(processExitsWith: .success) {
+                await withOneFreeThread {
+                    for _ in 0 ..< 20 {
+                        let queue = AsyncOperationSerialQueue(name: "Cancel all before start")
+                        let task = Task.detached {
+                            try await queue.enqueueThenCancelAll { precondition(!Task.isCancelled, "Started after cancellation") }
+                        }
+                        _ = await task.result
+                    }
+                }
+            }
+        }
+
         @Test func `enqueuing onto the same queue from its operation stops the process`() async {
             await #expect(processExitsWith: .failure) {
                 let queue = AsyncOperationSerialQueue(name: "Reentrant")
@@ -243,6 +281,42 @@ private actor EventLog {
         entries.append(entry)
     }
 }
+
+#if os(macOS) || os(Linux)
+    /// Runs `body` with one free thread for concurrent tasks, so tasks of equal priority start in creation order.
+    /// Only for exit tests, whose process has no other work.
+    private func withOneFreeThread(_ body: @Sendable () async -> Void) async {
+        let release = DispatchSemaphore(value: 0)
+        let blockedCount = Atomic(0)
+        let blockers = ProcessInfo.processInfo.activeProcessorCount - 1
+        for _ in 0 ..< blockers {
+            Task.detached {
+                blockedCount.add(1, ordering: .relaxed)
+                block(on: release)
+            }
+        }
+        while blockedCount.load(ordering: .relaxed) < blockers {
+            await Task.yield()
+        }
+        await body()
+        for _ in 0 ..< blockers {
+            release.signal()
+        }
+    }
+
+    private extension AsyncOperationSerialQueue {
+        /// Queues `cancelAll()` on this actor, where it can run once `enqueue` has its turn and suspends.
+        func enqueueThenCancelAll(_ operation: @escaping @Sendable () async throws -> Void) async throws {
+            Task { self.cancelAll() }
+            try await enqueue(operation)
+        }
+    }
+
+    /// Semaphores cannot be waited on directly in an asynchronous function.
+    private func block(on semaphore: DispatchSemaphore) {
+        semaphore.wait()
+    }
+#endif
 
 /// Suspends until the current task is cancelled.
 private func suspendUntilCancelled() async {
