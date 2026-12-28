@@ -31,6 +31,8 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 - Fixed `RateLimiter` starting `burst + 1` waiters at once when a cancelled waiter returned its token after a time jump.
 - Fixed `limited(by:)` wasting a rate limiter token when the caller was cancelled just before the work started.
 - Fixed `RateLimiter` crashing for very large `burst`, `rate`, or period values, such as a `burst` of `.max`.
+- Fixed `AsyncOperation.timeout` sometimes replacing the operation's own value or error with `CancellationError` when the caller was cancelled before the deadline.
+- Fixed `AsyncTask.timeout` returning the task's own result instead of the default when the caller was cancelled just after the deadline.
 
 ## 2.1.0 - 2026-12-24
 

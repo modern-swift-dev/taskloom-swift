@@ -51,6 +51,7 @@ public struct AsyncOperation<Success: Sendable>: Sendable {
     /// it will be cancelled and `AsyncOperationError.timedOut` will be thrown.
     /// Cancellation is cooperative: this method waits for the operation to finish
     /// cancelling, so an operation that ignores cancellation can exceed the timeout.
+    /// Cancelling the caller before the timeout cancels the operation and gives its own result or error.
     ///
     /// The duration is measured from the start of each execution. Any length is accepted, so
     /// `.seconds(Int64.max)` means no limit in practice.
@@ -93,23 +94,17 @@ public struct AsyncOperation<Success: Sendable>: Sendable {
                 throw AsyncOperationError.timedOut
             }
 
-            return try await withThrowingTaskGroup(of: Success.self) { group in
-                group.addTask {
-                    try await self.operation()
+            let result = await value(before: deadline, clock: clock) { () -> Result<Success, any Error> in
+                do {
+                    return .success(try await self.operation())
+                } catch {
+                    return .failure(error)
                 }
-
-                group.addTask {
-                    try await clock.sleep(until: deadline, tolerance: nil)
-                    throw AsyncOperationError.timedOut
-                }
-
-                guard let result = try await group.next() else {
-                    preconditionFailure("Timeout always adds two child tasks, so next() cannot return nil")
-                }
-
-                group.cancelAll()
-                return result
             }
+            guard let result else {
+                throw AsyncOperationError.timedOut
+            }
+            return try result.get()
         }
     }
 
@@ -399,8 +394,9 @@ public extension AsyncOperation {
     ///
     /// - Parameter operations: The operations to run concurrently.
     /// - Returns: An operation that returns the first successful value. If every operation
-    ///   fails, it throws ``AsyncOperationError/allFailed(_:)`` with the errors in input order.
-    ///   Cancelling the caller throws `CancellationError` instead.
+    ///   fails, it throws ``AsyncOperationError/allFailed(_:)`` with the errors in input order, or
+    ///   `CancellationError` if the caller was cancelled. An operation that still succeeds after
+    ///   cancellation wins as usual.
     static func firstSuccess(_ operations: [AsyncOperation<Success>]) -> AsyncOperation<Success> {
         precondition(!operations.isEmpty, "Cannot take the first success of zero operations")
 

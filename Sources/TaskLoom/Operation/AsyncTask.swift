@@ -87,35 +87,7 @@ public struct AsyncTask<Success: Sendable>: Sendable {
                 return defaultValue
             }
 
-            return await withTaskGroup(of: TimeoutEvent<Success>.self) { group in
-                group.addTask {
-                    await .finished(self.task())
-                }
-
-                group.addTask {
-                    do {
-                        try await clock.sleep(until: deadline, tolerance: nil)
-                        return .deadlineReached
-                    } catch {
-                        return .timerCancelled
-                    }
-                }
-
-                for await event in group {
-                    switch event {
-                        case let .finished(value):
-                            group.cancelAll()
-                            return value
-                        case .deadlineReached:
-                            group.cancelAll()
-                            return defaultValue
-                        case .timerCancelled:
-                            // The caller was cancelled before the deadline, so wait for the task's own result.
-                            continue
-                    }
-                }
-                preconditionFailure("The group always contains the task, which always finishes")
-            }
+            return await value(before: deadline, clock: clock, of: self.task) ?? defaultValue
         }
     }
 
@@ -197,13 +169,6 @@ public struct AsyncTask<Success: Sendable>: Sendable {
     public func toOperation() -> AsyncOperation<Success> {
         AsyncOperation { await self.task() }
     }
-}
-
-/// What happened first while an `AsyncTask` ran against a deadline.
-private enum TimeoutEvent<Success: Sendable> {
-    case finished(Success)
-    case deadlineReached
-    case timerCancelled
 }
 
 // MARK: - Convenience Initializers

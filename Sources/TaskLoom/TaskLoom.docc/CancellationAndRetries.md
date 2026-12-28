@@ -36,13 +36,15 @@ let posts = try await fetchPosts(user).timeout(until: deadline).execute()
 
 A deadline that has already passed times out immediately, without starting the work.
 
+If the caller is cancelled before the deadline, the operation is cancelled and its own value or error is the result. For cooperative work that is usually `CancellationError`.
+
 ``AsyncTask`` expresses timeouts with a default value. It also accepts a deadline with `timeout(until:default:)`. The default is returned only when the deadline is reached; if the caller is cancelled first, the task is cancelled and its own result is returned. It cannot throw `CancellationError` to its caller. Converting an operation with `toTask(default:)` also turns all errors, including cancellation, into the supplied default.
 
 ## Races and fallback
 
 `AsyncOperation.race` uses the first completed result, which may be an error. It does not wait for the first success after an earlier failure. Losing child tasks are cancelled cooperatively.
 
-`AsyncOperation.firstSuccess` waits for the first success and ignores failures before it, then cancels the remaining operations. If every operation fails, it throws `AsyncOperationError.allFailed` with the errors in input order, not completion order. Cancelling the caller throws `CancellationError`, never `allFailed`.
+`AsyncOperation.firstSuccess` waits for the first success and ignores failures before it, then cancels the remaining operations. If every operation fails, it throws `AsyncOperationError.allFailed` with the errors in input order, not completion order. If every operation fails after the caller was cancelled, it throws `CancellationError`, never `allFailed`. An operation that handles cancellation and still returns a value wins as usual.
 
 `fallback` and `recover` propagate `CancellationError` and the current task's cancellation state. `recover` receives ordinary errors so it can select a replacement value. `checkCancellation()` checks immediately before starting its wrapped work; it does not automatically insert checks inside your closure.
 
