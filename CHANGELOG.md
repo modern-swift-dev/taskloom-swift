@@ -91,3 +91,18 @@ This release contains breaking changes that should have shipped as a new major v
 - Added `Collection.concurrentForEach(maxConcurrency:_:)`, which runs a throwing body for every element with the same concurrency limit, failure, and cancellation rules as `concurrentMap`, without collecting results.
 - Added `SingleFlight`, an actor that deduplicates concurrent work by key: callers that arrive while a flight is running share its value or error instead of starting their own. A cancelled caller stops waiting immediately; the work is cancelled only when every caller has cancelled. Nothing is cached once the flight finishes.
 - Added `RateLimiter`, an actor-based token bucket for "N per period" limits, with `AsyncOperation.limited(by:)` and `AsyncTask.limited(by:)` overloads that take a token before each execution. The bucket starts full with `burst` tokens and refills continuously at `rate / period`. Waiters are served in arrival order; a cancelled waiter throws `CancellationError` without consuming a token. Inject a clock with `init(rate:per:burst:clock:)`; `waitingCount` reports queued callers. Traced operations report the wait as `waitingForPermit`.
+
+## 1.0.1 - 2026-09-06
+
+### Changed
+
+- The package now requires Swift 6.3 instead of 6.2.
+
+### Fixed
+
+- `AsyncOperationSerialQueue` now runs operations in the order they were submitted. Each `enqueue` buffers its operation before it returns.
+- `AsyncOperationSerialQueue` is now compiled only where Combine is available, since it depends on Combine's `Cancellable`.
+
+## 1.0.0 - 2026-09-06
+
+First release: the asynchronous utilities from SwiftLibs as a standalone package, with lazy operations, retries, timeouts, concurrency limits, task helpers, Combine bridges, and tracing.

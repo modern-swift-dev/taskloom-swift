@@ -4,7 +4,7 @@ Build a reusable asynchronous operation and choose the policies that surround it
 
 ## Installation
 
-Add `https://github.com/modern-swift-dev/taskloom-swift.git` using Swift Package Manager, starting from version 2.0.0, and add the `TaskLoom` product to your target. Use `import TaskLoom` in source files.
+TaskLoom requires Swift 6.4 or newer. Add `https://github.com/modern-swift-dev/taskloom-swift.git` using Swift Package Manager, starting from version 2.1.0, and add the `TaskLoom` product to your target. Use `import TaskLoom` in source files.
 
 ## Compose an operation
 

@@ -8,7 +8,7 @@ TaskLoom follows [Semantic Versioning](https://semver.org). See the [changelog](
 
 ## Installation
 
-Add the package to your `Package.swift`:
+TaskLoom requires Swift 6.4 or newer. Add the package to your `Package.swift`:
 
 ```swift
 .package(url: "https://github.com/modern-swift-dev/taskloom-swift.git", from: "2.1.0")
@@ -62,16 +62,15 @@ Semaphore `wait()` and `withPermit` throw on cancellation. Limiting an `AsyncTas
 ## Migrating from SwiftLibs
 
 Replace the `SLAsync` product dependency and `import SLAsync` with `TaskLoom`.
-The existing async utility names are preserved. TaskLoom also includes the
+Most async utility names are unchanged, but 1.1.0 and 2.0.0 removed or redesigned
+some of them. The **Breaking** sections of the [changelog](CHANGELOG.md) for those
+releases list each one with its replacement. TaskLoom also includes the
 `Notification.Name` posting and publisher helpers previously in `SLFoundation`;
 avoid importing both modules for those overlapping extensions.
 
-`Publisher.single()` was removed. Use `for try await value in publisher.values { ... }`, or `for await value in publisher.values { ... }` when `Failure == Never`.
-
 TaskLoom has no SwiftLibs dependency. Diagnostics use SwiftLog with the
-`TaskLoom` label and the host application's logging backend. Creation timestamps
-use the local wall clock; elapsed durations use `ContinuousClock` and no longer
-depend on SwiftLibs' synchronized clock.
+`TaskLoom` label and the host application's logging backend. Elapsed durations use
+`ContinuousClock` and no longer depend on SwiftLibs' synchronized clock.
 
 ## Documentation and development
 

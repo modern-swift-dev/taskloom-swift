@@ -4,4 +4,4 @@ TaskLoom is a public, general-purpose library for composing and limiting async w
 
 ## Consequences
 
-Within scope for 1.0: request deduplication (`SingleFlight`), a cross-platform serial queue, `firstSuccess`, error-driven retry delays, deadlines, `concurrentForEach`, and a token-bucket `RateLimiter`. Heterogeneous `race`/`all` are left to `async let`.
+Within scope for 1.1.0: request deduplication (`SingleFlight`), a cross-platform serial queue, `firstSuccess`, error-driven retry delays, deadlines, `concurrentForEach`, and a token-bucket `RateLimiter`. Heterogeneous `race`/`all` are left to `async let`.
