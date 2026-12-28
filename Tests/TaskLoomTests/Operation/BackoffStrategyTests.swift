@@ -69,7 +69,9 @@ import Testing
     }
 
     @Test func `uncapped exponential saturates instead of overflowing`() {
-        #expect(BackoffStrategy.exponential(base: .seconds(3600)).delay(for: 1000) == .seconds(Int64.max))
+        let longest = BackoffStrategy.exponential(base: .seconds(3600)).delay(for: 1000)
+        #expect(longest > .seconds(1_000_000_000_000))
+        #expect(BackoffStrategy.exponential(base: .seconds(3600)).delay(for: Int.max) == longest)
         #expect(BackoffStrategy.exponentialWithJitter(base: .seconds(3600)).delay(for: 1000) >= .zero)
     }
 

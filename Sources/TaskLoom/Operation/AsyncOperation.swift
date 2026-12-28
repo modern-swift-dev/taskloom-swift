@@ -52,7 +52,8 @@ public struct AsyncOperation<Success: Sendable>: Sendable {
     /// Cancellation is cooperative: this method waits for the operation to finish
     /// cancelling, so an operation that ignores cancellation can exceed the timeout.
     ///
-    /// The duration is measured from the start of each execution.
+    /// The duration is measured from the start of each execution. Any length is accepted, so
+    /// `.seconds(Int64.max)` means no limit in practice.
     ///
     /// - Parameter duration: The maximum time to wait for the operation to complete.
     /// - Returns: A new operation with timeout applied.
@@ -64,7 +65,7 @@ public struct AsyncOperation<Success: Sendable>: Sendable {
     public func timeout<C: Clock>(_ duration: Duration, clock: C) -> AsyncOperation<Success>
         where C.Duration == Duration {
         AsyncOperation {
-            try await self.timeout(until: clock.now.advanced(by: duration), clock: clock).execute()
+            try await self.timeout(until: clock.now.advanced(by: duration.limitedToLongestWait), clock: clock).execute()
         }
     }
 
@@ -158,7 +159,7 @@ public struct AsyncOperation<Success: Sendable>: Sendable {
                     guard attempt < attempts else {
                         throw AsyncOperationError.maxRetriesExceeded(attempts: attempts, lastError: error)
                     }
-                    let delay = requestedDelay ?? backoff.delay(for: attempt - 1)
+                    let delay = (requestedDelay ?? backoff.delay(for: attempt - 1)).limitedToLongestWait
                     await recordOperationTraceEvent(.retrying(attempt: attempt + 1, delay: delay))
                     if delay > .zero {
                         try await clock.sleep(for: delay)

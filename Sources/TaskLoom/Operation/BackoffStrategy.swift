@@ -16,9 +16,14 @@ public enum BackoffStrategy: Sendable {
     case custom(@Sendable (Int) -> Duration)
 
     /// Calculates the delay duration for a given retry attempt.
-    /// - Parameter attempt: The zero-indexed attempt number (0 = first retry).
+    ///
+    /// Delays that grow beyond what a clock can sleep stay at that limit.
+    ///
+    /// - Parameter attempt: The zero-indexed attempt number (0 = first retry). Except for ``custom(_:)``,
+    ///   which receives it unchanged, a negative number counts as 0.
     /// - Returns: The duration to wait before the next attempt.
     public func delay(for attempt: Int) -> Duration {
+        let retry = max(attempt, 0)
         switch self {
             case .none:
                 return .zero
@@ -27,21 +32,21 @@ public enum BackoffStrategy: Sendable {
                 return duration
 
             case let .linear(base):
-                return base * (attempt + 1)
+                return base.multiplied(by: Int128(retry) + 1)
 
             case let .exponential(base, max):
-                let delay = base.doubled(times: attempt)
+                let delay = base.doubled(times: retry)
                 if let max {
                     return min(delay, max)
                 }
                 return delay
 
             case let .exponentialWithJitter(base, max):
-                let baseDelay = base.doubled(times: attempt)
+                let baseDelay = base.doubled(times: retry)
                 let cappedDelay = max.map { min(baseDelay, $0) } ?? baseDelay
                 // Add random jitter between 0% and 100% of the delay
                 let jitterFactor = Double.random(in: 0.0 ... 1.0)
-                return cappedDelay * jitterFactor
+                return Duration(attoseconds: Int128(Double(cappedDelay.attoseconds) * jitterFactor))
 
             case let .custom(calculator):
                 return calculator(attempt)
@@ -72,7 +77,7 @@ public extension BackoffStrategy {
             return .none
         }
         return .custom { attempt in
-            delays[min(attempt, delays.count - 1)]
+            delays[min(max(attempt, 0), delays.count - 1)]
         }
     }
 }
@@ -80,20 +85,17 @@ public extension BackoffStrategy {
 // MARK: - Duration Arithmetic
 
 private extension Duration {
-    /// The longest delay a strategy produces. Its whole seconds still fit in `Duration.components`.
-    static let longestDelay = Duration.seconds(Int64.max)
-
     /// Returns this duration doubled `exponent` times, saturating instead of overflowing.
     func doubled(times exponent: Int) -> Duration {
-        self * (1 << Swift.min(exponent, Int.bitWidth - 2))
+        multiplied(by: 1 << Int128(Swift.min(exponent, Int.bitWidth - 2)))
     }
 
-    static func * (lhs: Duration, rhs: Int) -> Duration {
-        let (product, overflow) = lhs.attoseconds.multipliedReportingOverflow(by: Int128(rhs))
-        return overflow ? longestDelay : min(Duration(attoseconds: product), longestDelay)
-    }
-
-    static func * (lhs: Duration, rhs: Double) -> Duration {
-        Duration(attoseconds: Int128(Double(lhs.attoseconds) * rhs))
+    /// Returns this duration times `factor`, saturating instead of overflowing.
+    func multiplied(by factor: Int128) -> Duration {
+        let (product, overflow) = attoseconds.multipliedReportingOverflow(by: factor)
+        guard !overflow else {
+            return self < .zero ? .zero - .longestWait : .longestWait
+        }
+        return Duration(attoseconds: product).limitedToLongestWait
     }
 }

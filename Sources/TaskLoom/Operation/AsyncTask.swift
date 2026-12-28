@@ -56,7 +56,7 @@ public struct AsyncTask<Success: Sendable>: Sendable {
         default defaultValue: Success
     ) -> AsyncTask<Success> where C.Duration == Duration {
         AsyncTask {
-            await self.timeout(until: clock.now.advanced(by: duration), clock: clock, default: defaultValue).execute()
+            await self.timeout(until: clock.now.advanced(by: duration.limitedToLongestWait), clock: clock, default: defaultValue).execute()
         }
     }
 

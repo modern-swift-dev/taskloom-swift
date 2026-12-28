@@ -26,6 +26,8 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 - Fixed `SingleFlight` starting a flight at its caller's original priority when that priority had been raised.
 - `SingleFlight` stops with a precondition failure for a key that is not equal to itself, such as NaN. Previously the caller hung and could not be cancelled.
 - Fixed `RateLimiter` serving every waiter at the priority of the first one, which slowed down high-priority callers queued behind a low-priority one. It also no longer keeps the first waiter's task-local values alive.
+- Fixed a crash for very long timeouts and retry delays, such as `.timeout(.seconds(Int64.max))` or an uncapped exponential backoff at its maximum. They are limited to what a clock can sleep, about 146 billion years.
+- Fixed `BackoffStrategy` crashing for the highest attempt number with `.linear` and for negative ones with `.fixed`, and returning a long delay for a negative exponential base.
 
 ## 2.1.0 - 2026-12-24
 
