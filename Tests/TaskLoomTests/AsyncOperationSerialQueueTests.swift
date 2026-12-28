@@ -214,6 +214,31 @@ import Testing
         #expect(value == 2)
     }
 
+    @Test func `task that outlives its queue can enqueue onto a queue at the same address`() async throws {
+        let release = TestSignal()
+        let target = Mutex<AsyncOperationSerialQueue?>(nil)
+        let (address, followUp) = try await {
+            let old = AsyncOperationSerialQueue(name: "Old")
+            let followUp = try await old.enqueue {
+                Task {
+                    await release.wait()
+                    return try await target.withLock { $0 }?.enqueue { 1 }
+                }
+            }
+            return (ObjectIdentifier(old), followUp)
+        }()
+        // The allocator usually hands out the freed address at once. If it never does, any queue must still work.
+        for _ in 0 ..< 10000 {
+            let new = AsyncOperationSerialQueue(name: "New")
+            target.withLock { $0 = new }
+            if ObjectIdentifier(new) == address {
+                break
+            }
+        }
+        await release.signal()
+        #expect(try await followUp.value == 1)
+    }
+
     #if os(macOS) || os(Linux)
         @Test func `caller cancelled between getting its turn and starting skips its operation`() async {
             await #expect(processExitsWith: .success) {
@@ -245,6 +270,18 @@ import Testing
                             try await queue.enqueueThenCancelAll { precondition(!Task.isCancelled, "Started after cancellation") }
                         }
                         _ = await task.result
+                    }
+                }
+            }
+        }
+
+        @Test func `enqueuing onto the same queue through a nested queue stops the process`() async {
+            await #expect(processExitsWith: .failure) {
+                let outer = AsyncOperationSerialQueue(name: "Outer")
+                let inner = AsyncOperationSerialQueue(name: "Inner")
+                _ = try? await outer.enqueue {
+                    try await inner.enqueue {
+                        try await outer.enqueue { 1 }
                     }
                 }
             }

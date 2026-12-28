@@ -18,10 +18,12 @@
 /// ## Ordering
 ///
 /// Operations run in the order their ``enqueue(_:)`` calls reach the queue.
-/// Calls made one after another from the same isolation context, such as the
-/// main actor or a single task, reach the queue in call order. Calls from
-/// different tasks or isolation domains race, and their relative order is not
-/// defined.
+/// Calls of equal priority made one after another from the same isolation
+/// context, such as the main actor, reach the queue in call order. Calls of
+/// different priorities can overtake each other, and calls from different
+/// isolation contexts race, so their relative order is not defined. The same
+/// applies to ``cancelAll()``: it may reach the queue before a lower-priority
+/// ``enqueue(_:)`` that was called first, and then does not affect it.
 ///
 /// ## Cancellation
 ///
@@ -41,9 +43,17 @@
 /// An operation must not enqueue onto the queue that is running it: the inner call
 /// would wait for the outer operation, which is waiting for the inner call. The
 /// queue detects this with a task-local value and stops with a precondition
-/// failure. Unstructured tasks created inside an operation inherit task-local
-/// values, so they are treated the same way; use `Task.detached` to schedule
-/// follow-up work on the same queue. Enqueuing onto a different queue is allowed.
+/// failure.
+///
+/// Unstructured tasks created inside an operation inherit that value and keep it
+/// after the operation has finished. They are stopped in the same way, even when
+/// the call would no longer wait for itself. This includes tasks that a library
+/// creates on the operation's behalf, such as ``LatestTask`` requests. Use
+/// `Task.detached` to schedule follow-up work on the same queue.
+///
+/// Enqueuing onto a different queue is allowed, but two queues whose operations
+/// enqueue onto each other can deadlock, and this is not detected. When operations
+/// nest queues, always nest them in the same order.
 public actor AsyncOperationSerialQueue {
     private struct Waiter {
         let id: UInt64
@@ -56,8 +66,14 @@ public actor AsyncOperationSerialQueue {
         var cancelOperation: (@Sendable () -> Void)?
     }
 
+    /// Identifies a queue in task-local values, which may outlive it. Unlike the queue's own address,
+    /// an identity that is still referenced cannot be reused by a newer queue.
+    private final class Identity: Sendable {}
+
     /// The queues whose operations the current task is running inside.
-    @TaskLocal private static var runningQueues: Set<ObjectIdentifier> = []
+    @TaskLocal private static var runningQueues: [Identity] = []
+
+    private let identity = Identity()
 
     /// A descriptive name for the queue, included in diagnostics.
     public let name: String
@@ -88,10 +104,9 @@ public actor AsyncOperationSerialQueue {
     public func enqueue<T: Sendable>(
         _ operation: @escaping @Sendable () async throws -> T
     ) async throws -> T {
-        let queueID = ObjectIdentifier(self)
         let runningQueues = Self.runningQueues
         precondition(
-            !runningQueues.contains(queueID),
+            !runningQueues.contains { $0 === identity },
             """
             AsyncOperationSerialQueue "\(name)": enqueue(_:) was called from inside an operation running on \
             this same queue. The call would wait for the operation that made it and never return.
@@ -104,7 +119,7 @@ public actor AsyncOperationSerialQueue {
             throw CancellationError()
         }
         let task = Task {
-            try await Self.$runningQueues.withValue(runningQueues.union([queueID])) {
+            try await Self.$runningQueues.withValue(runningQueues + [identity]) {
                 // Cancellation may have arrived since the turn was granted, before this task got to run.
                 try Task.checkCancellation()
                 return try await operation()
