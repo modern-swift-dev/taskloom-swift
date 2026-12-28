@@ -7,4 +7,14 @@ extension Duration {
     var limitedToLongestWait: Duration {
         min(self, .longestWait)
     }
+
+    /// Converts a delay in seconds. Values that are too long to wait for, including infinity, become
+    /// ``longestWait``, and negative ones become zero.
+    static func delay(seconds: Double, parameterName: String) -> Duration {
+        precondition(!seconds.isNaN, "\(parameterName) must be a number of seconds, not NaN")
+        guard seconds < Double(longestWait.components.seconds) else {
+            return .longestWait
+        }
+        return seconds > 0 ? .seconds(seconds) : .zero
+    }
 }

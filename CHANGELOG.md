@@ -34,6 +34,8 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 - Fixed `AsyncOperation.timeout` sometimes replacing the operation's own value or error with `CancellationError` when the caller was cancelled before the deadline.
 - Fixed `AsyncTask.timeout` returning the task's own result instead of the default when the caller was cancelled just after the deadline.
 - Fixed `AsyncOperation.fallback` returning a function passed to it instead of calling it when `Success` is `any Sendable`.
+- Fixed `DelayedTask` and the first iteration of `RepeatingTask` starting late when the main actor was busy after the call. The delay now counts from the call.
+- Fixed a crash in `DelayedTask` and `RepeatingTask` for infinite and very large delays, which now wait until cancelled. NaN stops with a precondition failure that names the parameter.
 
 ## 2.1.0 - 2026-12-24
 
