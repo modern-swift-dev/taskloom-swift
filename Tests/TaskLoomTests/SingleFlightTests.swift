@@ -205,7 +205,94 @@ import Testing
         #expect(value == 2)
     }
 
+    @Test func `flight can join another that stopped waiting for it`() async throws {
+        let flight = SingleFlight<String, Int>()
+        let innerStarted = TestSignal()
+        let outerLeft = TestSignal()
+        let innerJoined = TestSignal()
+        let outer = Task {
+            try await flight.run(key: "outer") {
+                let nested = Task {
+                    try await flight.run(key: "inner") {
+                        await innerStarted.signal()
+                        await outerLeft.wait()
+                        return try await flight.run(key: "outer") { -1 } + 1
+                    }
+                }
+                await innerJoined.wait()
+                nested.cancel()
+                _ = await nested.result
+                await outerLeft.signal()
+                // Stays in progress until the inner operation has joined.
+                try await waitUntil { await flight.waiterCount(for: "outer") == 2 }
+                return 10
+            }
+        }
+        await innerStarted.wait()
+        let inner = Task { try await flight.run(key: "inner") { 0 } }
+        try await waitUntil { await flight.waiterCount(for: "inner") == 2 }
+        await innerJoined.signal()
+        #expect(try await outer.value == 10)
+        #expect(try await inner.value == 11)
+    }
+
+    @Test func `independent flights can wait for one shared flight`() async throws {
+        let flight = SingleFlight<String, Int>()
+        let release = TestSignal()
+        let shared = Task {
+            try await flight.run(key: "shared") {
+                await release.wait()
+                return 1
+            }
+        }
+        try await waitUntil { await flight.waiterCount(for: "shared") == 1 }
+        let callers = ["a", "b"].map { key in
+            Task { try await flight.run(key: key) { try await flight.run(key: "shared") { 0 } + 1 } }
+        }
+        try await waitUntil { await flight.waiterCount(for: "shared") == 3 }
+        await release.signal()
+        #expect(try await shared.value == 1)
+        for caller in callers {
+            #expect(try await caller.value == 2)
+        }
+    }
+
     #if os(macOS) || os(Linux)
+        @Test func `independent flights waiting for each other stop with precondition failure`() async {
+            await #expect(processExitsWith: .failure) {
+                let flight = SingleFlight<String, Int>()
+                let aStarted = TestSignal()
+                let bStarted = TestSignal()
+                async let a = flight.run(key: "a") {
+                    await aStarted.signal()
+                    await bStarted.wait()
+                    return try await flight.run(key: "b") { 1 }
+                }
+                async let b = flight.run(key: "b") {
+                    await bStarted.signal()
+                    await aStarted.wait()
+                    return try await flight.run(key: "a") { 2 }
+                }
+                _ = try? await (a, b)
+            }
+        }
+
+        @Test func `longer cycle stops with precondition failure`() async {
+            await #expect(processExitsWith: .failure) {
+                let flight = SingleFlight<Int, Int>()
+                await withTaskGroup { group in
+                    for key in 0 ..< 3 {
+                        group.addTask {
+                            _ = try? await flight.run(key: key) {
+                                try await waitUntil { await flight.waiterCount(for: (key + 1) % 3) != nil }
+                                return try await flight.run(key: (key + 1) % 3) { 0 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         @Test func `joining own flight stops with precondition failure`() async {
             await #expect(processExitsWith: .failure) {
                 let flight = SingleFlight<String, Int>()

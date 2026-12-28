@@ -30,7 +30,7 @@ The first caller for a key starts a flight. Callers that arrive while it runs wa
 
 A cancelled waiter throws `CancellationError` immediately and stops waiting; the others keep waiting. The flight's work is cancelled only when every waiter has cancelled, and the key is then cleared so the next call starts fresh. The operation must cooperate with cancellation to stop promptly.
 
-An operation must not run the key of its own flight, directly or from an unstructured `Task` it creates: that call would wait for itself, so it stops with a precondition failure. Running a different key is fine.
+An operation may run a different key and wait for its flight. Flights must not wait for each other in a cycle, such as an operation that runs its own key or two operations that run each other's keys. A call that would complete a cycle stops with a precondition failure instead of hanging. Unstructured tasks created inside an operation count as part of it; use `Task.detached` if one must join a flight that waits for the operation. A cycle that passes through more than one `SingleFlight` is not detected.
 
 ## Deliver only the latest request
 

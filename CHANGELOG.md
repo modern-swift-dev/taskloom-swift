@@ -8,6 +8,7 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 
 - `Publisher.iterate` buffers values that arrive while its handler is running, without a limit. It now asks the publisher for unlimited demand; use Combine's `values` for endless publishers that produce values on demand.
 - `Publishers.timer` fires on the main run loop by default instead of the run loop of the thread that creates it. If you run your own background run loop, pass it explicitly as `runLoop:`.
+- `SingleFlight` stops with a precondition failure when flights of one instance would wait for each other in a cycle, such as two operations that run each other's keys. Previously they hung and their keys stayed blocked, even after every caller had cancelled. A self-join that passes through a second `SingleFlight` instance is no longer detected.
 
 ### Fixed
 
@@ -20,6 +21,8 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 - Fixed `AsyncOperationSerialQueue` stopping with a re-entrancy failure on an unrelated queue, when a task created inside an operation outlived its queue and a new queue reused its memory address.
 - Corrected the documented ordering of `AsyncOperationSerialQueue`: call order is kept only between calls of equal priority.
 - Fixed `LatestTask` losing track of a request submitted from the cancelled operation's cancellation handler.
+- Fixed `SingleFlight` stopping with a self-join failure when a flight joined the flight that had started it but no longer waited for it.
+- Fixed `SingleFlight` using more time and memory for each flight in a long chain of operations that start the next one.
 
 ## 2.1.0 - 2026-12-24
 
