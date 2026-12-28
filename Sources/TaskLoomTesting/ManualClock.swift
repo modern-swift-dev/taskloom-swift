@@ -32,6 +32,8 @@ public final class ManualClock: Clock, Sendable {
 
     private struct Sleeper: Sendable {
         let deadline: Instant
+        /// The order of registration, which decides between equal deadlines.
+        let sequence: UInt64
         let continuation: CheckedContinuation<Void, any Error>
     }
 
@@ -43,6 +45,7 @@ public final class ManualClock: Clock, Sendable {
     private struct State: Sendable {
         var now = Instant()
         var sleepers: [UUID: Sleeper] = [:]
+        var nextSequence: UInt64 = 0
         var observers: [UUID: Observer] = [:]
     }
 
@@ -88,7 +91,8 @@ public final class ManualClock: Clock, Sendable {
                     } else if deadline <= state.now {
                         immediate = .success(())
                     } else {
-                        state.sleepers[id] = Sleeper(deadline: deadline, continuation: continuation)
+                        state.sleepers[id] = Sleeper(deadline: deadline, sequence: state.nextSequence, continuation: continuation)
+                        state.nextSequence += 1
                         ready = state.observers.filter { $0.value.count <= state.sleepers.count }
                         for key in ready.keys {
                             state.observers.removeValue(forKey: key)
@@ -110,7 +114,11 @@ public final class ManualClock: Clock, Sendable {
     }
 
     /// Advances monotonically and resumes sleepers whose deadlines have passed, earliest deadline first.
+    /// Sleepers with equal deadlines resume in the order they started sleeping.
     /// Does not wait for resumed tasks to finish or register their next sleep.
+    ///
+    /// Resuming a task only makes it ready to run, and the scheduler may run resumed tasks in another order.
+    /// A test that needs a strict order must advance to one deadline at a time and wait for each result.
     public func advance(by duration: Swift.Duration) {
         precondition(duration >= .zero, "A clock cannot advance backwards")
         let ready = state.withLock { state in
@@ -119,7 +127,7 @@ public final class ManualClock: Clock, Sendable {
             for key in ready.keys {
                 state.sleepers.removeValue(forKey: key)
             }
-            return ready.values.sorted { $0.deadline < $1.deadline }
+            return ready.values.sorted { ($0.deadline, $0.sequence) < ($1.deadline, $1.sequence) }
         }
         for sleeper in ready {
             sleeper.continuation.resume()

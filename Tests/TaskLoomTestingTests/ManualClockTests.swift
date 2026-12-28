@@ -1,8 +1,48 @@
+import Dispatch
+import Synchronization
 import TaskLoom
 import TaskLoomTesting
 import Testing
 
-struct ManualClockTests {
+@Suite(.timeLimit(.minutes(1))) struct ManualClockTests {
+    @Test func `sleepers with equal deadlines resume in registration order`() async throws {
+        #expect(try await resumeOrder(ofDeadlines: Array(repeating: .seconds(1), count: 8)) == Array(0 ..< 8))
+    }
+
+    @Test func `sleepers resume in deadline order and ties in registration order`() async throws {
+        #expect(try await resumeOrder(ofDeadlines: [3, 1, 2, 1, 3].map { .seconds($0) }) == [1, 3, 2, 0, 4])
+    }
+
+    @Test func `cancelling a sleeper keeps the order of the others`() async throws {
+        let deadlines = Array(repeating: Duration.seconds(1), count: 8)
+        #expect(try await resumeOrder(ofDeadlines: deadlines, cancelling: 3) == [0, 1, 2, 4, 5, 6, 7])
+    }
+
+    /// Registers one sleeper per deadline, in order, and returns the indices in the order they were resumed.
+    /// The tasks run on an executor that starts jobs in the order they are resumed.
+    private func resumeOrder(ofDeadlines deadlines: [Duration], cancelling cancelled: Int? = nil) async throws -> [Int] {
+        let clock = ManualClock()
+        let executor = FIFOExecutor()
+        let order = Mutex<[Int]>([])
+        var tasks: [Task<Void, any Error>] = []
+        for (index, deadline) in deadlines.enumerated() {
+            tasks.append(Task(executorPreference: executor) {
+                try await clock.sleep(for: deadline)
+                order.withLock { $0.append(index) }
+            })
+            try await clock.waitUntilSleeping(count: index + 1)
+        }
+        if let cancelled {
+            tasks[cancelled].cancel()
+            _ = await tasks[cancelled].result
+        }
+        clock.advance(by: .seconds(10))
+        for (index, task) in tasks.enumerated() where index != cancelled {
+            try await task.value
+        }
+        return order.withLock { $0 }
+    }
+
     @Test func `deadlines and cancellation`() async throws {
         let clock = ManualClock()
         let first = Task { try await clock.sleep(for: .seconds(2)) }
@@ -103,5 +143,14 @@ struct ManualClockTests {
         clock.advance(by: .seconds(5))
         #expect(await task.value == 0)
         #expect(clock.sleepingCount == 0)
+    }
+}
+
+private final class FIFOExecutor: TaskExecutor {
+    private let queue = DispatchQueue(label: "FIFOExecutor")
+
+    func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job)
+        queue.async { job.runSynchronously(on: self.asUnownedTaskExecutor()) }
     }
 }

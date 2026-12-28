@@ -22,6 +22,8 @@ await work.value
 
 Wait for the sleep before you advance. ``ManualClock/advance(by:)`` resumes only sleeps that are already registered, and it does not wait for the resumed work to run.
 
+Sleeps resume in deadline order, and those with equal deadlines in the order they started. The resumed tasks may still run in another order. When a test needs a strict order, advance to one deadline at a time and wait for each result.
+
 See [Debugging and testing](https://modern-swift-dev.github.io/docs/taskloom-swift/api/taskloom/documentation/taskloom/debuggingandtesting/) for tracing and milestone waits.
 
 ## Topics
