@@ -7,12 +7,15 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 ### Changed
 
 - `Publisher.iterate` buffers values that arrive while its handler is running, without a limit. It now asks the publisher for unlimited demand; use Combine's `values` for endless publishers that produce values on demand.
+- `Publishers.timer` fires on the main run loop by default instead of the run loop of the thread that creates it. If you run your own background run loop, pass it explicitly as `runLoop:`.
 
 ### Fixed
 
 - Fixed a crash when the publisher returned by `Future.asynchronous` was subscribed to or cancelled off the main actor, including through `subscribeOnHigh()` and its siblings.
 - Fixed `Publisher.iterate` losing values that subjects and notifications sent while the handler was running.
 - Fixed `Publisher.iterate` not compiling when a main-actor class or an actor called it on its own publisher. The handler now runs in the caller's isolation.
+- Fixed `Publishers.timer` never firing when it was created off the main thread with default arguments.
+- Fixed `receiveOnNormal()` and `subscribeOnNormal()` running at the sender's quality of service instead of the default one.
 
 ## 2.1.0 - 2026-12-24
 
