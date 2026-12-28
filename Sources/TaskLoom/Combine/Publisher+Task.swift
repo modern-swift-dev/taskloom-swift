@@ -30,6 +30,8 @@
         /// It is cancelled when every subscriber has cancelled; it must cooperate with cancellation
         /// to stop promptly. Subscribing after that receives the cancelled operation's result.
         ///
+        /// Create the publisher on the main actor. You can subscribe to it and cancel subscriptions on any thread.
+        ///
         /// Example:
         /// ```
         /// let publisher = Future<String, Error>.asynchronous {
@@ -50,9 +52,10 @@
                     await promise(work.value)
                 }
             }
+            // Subscribers may arrive and cancel on any thread, so these must not inherit main-actor isolation.
             .handleEvents(
-                receiveSubscription: { _ in subscribers.add() },
-                receiveCancel: {
+                receiveSubscription: { @Sendable _ in subscribers.add() },
+                receiveCancel: { @Sendable in
                     if subscribers.remove() {
                         work.cancel()
                     }

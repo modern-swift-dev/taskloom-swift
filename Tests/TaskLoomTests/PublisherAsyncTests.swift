@@ -244,6 +244,85 @@
             _ = remaining // Keep alive
             #expect(!wasCancelled)
         }
+
+        @Test func `future asynchronous delivers to an async sequence off the main actor`() async {
+            let publisher = await makeFuture { 42 }
+            var received: [Int] = []
+            for await value in publisher.value.values {
+                received.append(value)
+            }
+            #expect(received == [42])
+        }
+
+        @Test(arguments: ["background", "low", "normal", "high"])
+        func `future asynchronous can be subscribed to on a background queue`(name: String) async {
+            let publisher = await makeFuture { 42 }.value
+            let subscribed = switch name {
+                case "background": publisher.subscribeOnBackground().eraseToAnyPublisher()
+                case "low": publisher.subscribeOnLow().eraseToAnyPublisher()
+                case "normal": publisher.subscribeOnNormal().eraseToAnyPublisher()
+                default: publisher.subscribeOnHigh().eraseToAnyPublisher()
+            }
+            var received: [Int] = []
+            for await value in subscribed.values {
+                received.append(value)
+            }
+            #expect(received == [42])
+        }
+
+        @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+        func `future asynchronous is cancelled with its last subscriber off the main actor`(explicitly: Bool) async {
+            let started = TestSignal()
+            let cancelled = TestSignal()
+            let publisher = await makeFuture {
+                await started.signal()
+                try? await Task.sleep(for: .seconds(3600))
+                if Task.isCancelled {
+                    await cancelled.signal()
+                }
+                return 1
+            }
+            await started.wait()
+            DispatchQueue(label: "subscriber").async {
+                var subscription: AnyCancellable? = publisher.value.sink { _ in }
+                if explicitly {
+                    subscription?.cancel()
+                }
+                subscription = nil
+            }
+            await cancelled.wait()
+        }
+
+        @Test(.timeLimit(.minutes(1))) func `future asynchronous survives concurrent subscribers`() async {
+            let release = TestSignal()
+            let publisher = await makeFuture {
+                await release.wait()
+                return Task.isCancelled ? 0 : 1
+            }
+            let keepAlive = UncheckedBox(value: publisher.value.sink { _ in })
+            await withTaskGroup { group in
+                for _ in 0 ..< 100 {
+                    group.addTask {
+                        for _ in 0 ..< 20 {
+                            publisher.value.sink { _ in }.cancel()
+                        }
+                    }
+                }
+            }
+            await release.signal()
+            let result = await publisher.value.values.first { _ in true }
+            #expect(result == 1)
+            keepAlive.value.cancel()
+        }
+
+        @MainActor private func makeFuture(_ work: @escaping @Sendable () async -> Int) -> UncheckedBox<AnyPublisher<Int, Never>> {
+            UncheckedBox(value: Future<Int, Never>.asynchronous(work))
+        }
+    }
+
+    /// Carries a publisher across isolation domains, as apps do when they subscribe off the main actor.
+    private struct UncheckedBox<Value>: @unchecked Sendable {
+        let value: Value
     }
 
 #endif
