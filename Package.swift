@@ -34,7 +34,10 @@ let package = Package(
         .testTarget(name: "TaskLoomTestingTests", dependencies: ["TaskLoomTesting", "TaskLoom"]),
         .testTarget(
             name: "TaskLoomTests",
-            dependencies: ["TaskLoom"],
+            dependencies: [
+                "TaskLoom",
+                .product(name: "Logging", package: "swift-log")
+            ],
             swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")]
         )
     ],

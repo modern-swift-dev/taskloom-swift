@@ -37,6 +37,9 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 - Fixed `DelayedTask` and the first iteration of `RepeatingTask` starting late when the main actor was busy after the call. The delay now counts from the call.
 - Fixed a crash in `DelayedTask` and `RepeatingTask` for infinite and very large delays, which now wait until cancelled. NaN stops with a precondition failure that names the parameter.
 - Fixed `ManualClock` resuming sleepers with equal deadlines in random order. They now resume in the order they started sleeping.
+- Fixed traced cancellations being logged with the metadata of the code that cancelled, such as another request's ID, instead of the traced operation's.
+- Fixed traced cancellations being timed when a helper task ran instead of when they were requested. A snapshot taken right after cancelling now reports the request.
+- Corrected the tracing documentation: only `limited(by:)` and `withPermit` report permit and token waits.
 
 ## 2.1.0 - 2026-12-24
 

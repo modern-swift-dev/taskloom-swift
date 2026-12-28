@@ -11,7 +11,8 @@ public struct OperationTraceEvent: Sendable, Equatable {
         /// The one-based number of the next attempt and its preceding delay.
         case retrying(attempt: Int, delay: Duration)
         /// The operation is about to take a semaphore permit or a rate limiter token. It is reported even
-        /// when one is available immediately.
+        /// when one is available immediately, but only by `limited(by:)` and ``AsyncSemaphore/withPermit(_:)``.
+        /// Direct calls to ``AsyncSemaphore/wait()`` and ``RateLimiter/acquire()`` are not reported.
         case waitingForPermit
         /// The operation got the permit or token it was waiting for.
         case acquiredPermit
@@ -66,7 +67,9 @@ public struct OperationTraceSnapshot: Sendable, Equatable {
     public let elapsed: Duration
     /// Whether the task running the operation has been cancelled.
     public let cancellationRequested: Bool
-    /// Whether the execution is waiting for at least one semaphore permit or rate limiter token.
+    /// Whether the execution is waiting for at least one semaphore permit or rate limiter token through
+    /// `limited(by:)` or ``AsyncSemaphore/withPermit(_:)``. Direct calls to ``AsyncSemaphore/wait()`` and
+    /// ``RateLimiter/acquire()`` are not included.
     public let waitingForPermit: Bool
 }
 
@@ -74,9 +77,7 @@ public struct OperationTraceSnapshot: Sendable, Equatable {
 /// Keep recording scoped to tests or a bounded debugging session.
 public actor OperationTraceRecorder {
     private struct Active {
-        let event: OperationTraceEvent
-        let start: ContinuousClock.Instant
-        var cancellationRequested = false
+        let context: OperationTraceContext
         var pendingPermitWaits = 0
     }
 
@@ -101,6 +102,9 @@ public actor OperationTraceRecorder {
 
     /// Returns the retained events in the order the recorder received them. Always empty unless the
     /// recorder was created with `recordsEvents` set to `true`.
+    ///
+    /// A cancellation request is delivered separately, so it can follow an event it caused, such as
+    /// ``OperationTraceEvent/Kind/permitWaitCancelled``. Compare ``OperationTraceEvent/elapsed`` to order them.
     public func events() -> [OperationTraceEvent] {
         history
     }
@@ -111,9 +115,9 @@ public actor OperationTraceRecorder {
     public func activeOperations() -> [OperationTraceSnapshot] {
         active.values.map {
             OperationTraceSnapshot(
-                id: $0.event.id, parentID: $0.event.parentID, name: $0.event.name,
-                source: $0.event.source, elapsed: $0.start.duration(to: .now),
-                cancellationRequested: $0.cancellationRequested, waitingForPermit: $0.pendingPermitWaits > 0
+                id: $0.context.id, parentID: $0.context.parentID, name: $0.context.name,
+                source: $0.context.source, elapsed: $0.context.elapsed,
+                cancellationRequested: $0.context.isCancellationRequested, waitingForPermit: $0.pendingPermitWaits > 0
             )
         }.sorted { $0.id.uuidString < $1.id.uuidString }
     }
@@ -145,16 +149,16 @@ public actor OperationTraceRecorder {
         waiters.removeValue(forKey: id)?.continuation.resume(throwing: CancellationError())
     }
 
-    fileprivate func record(_ event: OperationTraceEvent, start: ContinuousClock.Instant) {
+    /// Records and logs an event. `metadata` is added to the log entry.
+    fileprivate func record(_ event: OperationTraceEvent, of context: OperationTraceContext, metadata: Logger.Metadata) {
         if event.kind == .started {
-            active[event.id] = Active(event: event, start: start)
+            active[event.id] = Active(context: context)
         } else {
             // Inherited task-local context may outlive its originating operation.
             guard active[event.id] != nil else {
                 return
             }
             switch event.kind {
-                case .cancellationRequested: active[event.id]?.cancellationRequested = true
                 case .waitingForPermit: active[event.id]?.pendingPermitWaits += 1
                 case .acquiredPermit,
                      .permitWaitCancelled:
@@ -173,14 +177,14 @@ public actor OperationTraceRecorder {
         for id in matching {
             waiters.removeValue(forKey: id)?.continuation.resume(returning: event)
         }
-        taskLoomLogger.debug("Operation lifecycle", metadata: [
+        taskLoomLogger.debug("Operation lifecycle", metadata: metadata.merging([
             "operation": .string(event.name), "execution_id": .string(event.id.uuidString),
             "parent_id": .string(event.parentID?.uuidString ?? ""),
             "event": .string(String(describing: event.kind)),
             "elapsed": .string(String(describing: event.elapsed)),
             "file": .string(event.source.file), "function": .string(event.source.function),
             "line": .string(String(event.source.line))
-        ])
+        ]) { $1 })
     }
 }
 
@@ -196,7 +200,17 @@ private final class OperationTraceContext: Sendable {
     let name: String
     let source: OperationTraceEvent.Source
     let recorder: OperationTraceRecorder
-    let start = ContinuousClock.now
+    private let start = ContinuousClock.now
+    /// What the logging backend's metadata provider reports where the operation was started.
+    private let loggingMetadata = taskLoomLogger.metadataProvider?.get() ?? [:]
+
+    var elapsed: Duration {
+        start.duration(to: .now)
+    }
+
+    var isCancellationRequested: Bool {
+        state.withLock { $0.cancellation != nil }
+    }
 
     init(name: String, source: OperationTraceEvent.Source, recorder: OperationTraceRecorder, parentID: UUID?) {
         self.name = name
@@ -206,10 +220,11 @@ private final class OperationTraceContext: Sendable {
     }
 
     func emit(_ kind: OperationTraceEvent.Kind) async {
-        await recorder.record(OperationTraceEvent(
-            id: id, parentID: parentID, name: name, source: source,
-            kind: kind, elapsed: start.duration(to: .now)
-        ), start: start)
+        await recorder.record(event(kind), of: self, metadata: [:])
+    }
+
+    private func event(_ kind: OperationTraceEvent.Kind) -> OperationTraceEvent {
+        OperationTraceEvent(id: id, parentID: parentID, name: name, source: source, kind: kind, elapsed: elapsed)
     }
 
     func cancel() {
@@ -217,7 +232,12 @@ private final class OperationTraceContext: Sendable {
             guard !state.finished, state.cancellation == nil else {
                 return
             }
-            state.cancellation = Task { await self.emit(.cancellationRequested) }
+            // This runs wherever the task is cancelled. Take the time now, and log with the operation's
+            // metadata rather than the canceller's task-local values.
+            let event = event(.cancellationRequested)
+            state.cancellation = Task.detached {
+                await self.recorder.record(event, of: self, metadata: self.loggingMetadata)
+            }
         }
     }
 

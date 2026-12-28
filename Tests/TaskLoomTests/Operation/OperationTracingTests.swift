@@ -1,4 +1,6 @@
 import Foundation
+import Logging
+import Synchronization
 @testable import TaskLoom
 import Testing
 
@@ -43,6 +45,71 @@ struct OperationTracingTests {
         #expect(await recorder.events().map(\.kind) == [.started, .cancellationRequested, .succeeded])
         #expect(await recorder.activeOperations().isEmpty)
     }
+
+    @Test func `cancellation is visible in a snapshot as soon as it is requested`() async throws {
+        let recorder = OperationTraceRecorder(recordsEvents: true)
+        let started = TestSignal()
+        let release = TestSignal()
+        let task = Task {
+            try await withOperationTrace(name: "Cancelled", recorder: recorder) {
+                await started.signal()
+                await release.wait()
+            }
+        }
+        await started.wait()
+        let snapshot = try #require(await recorder.snapshotAfterCancelling(task))
+        #expect(snapshot.cancellationRequested)
+        await release.signal()
+        try await task.value
+        #expect(await recorder.events().map(\.kind) == [.started, .cancellationRequested, .succeeded])
+    }
+
+    #if os(macOS) || os(Linux)
+        @Test func `cancellation is timed when it is requested even if reported later`() async {
+            await #expect(processExitsWith: .success) {
+                await withOneFreeThread {
+                    let recorder = OperationTraceRecorder(recordsEvents: true)
+                    let task = Task {
+                        try await withOperationTrace(name: "Cancelled", recorder: recorder) {
+                            try await Task.sleep(for: .seconds(3600))
+                        }
+                    }
+                    _ = try? await recorder.waitForEvent { $0.kind == .started }
+                    let snapshot = await recorder.snapshotAfterCancelling(task, thenBlockingFor: .milliseconds(50))
+                    let event = try? await recorder.waitForEvent { $0.kind == .cancellationRequested }
+                    guard let snapshot, let event else {
+                        preconditionFailure("The cancellation was not recorded")
+                    }
+                    precondition(event.elapsed < snapshot.elapsed + .milliseconds(50))
+                }
+            }
+        }
+
+        @Test func `cancellation is logged with the metadata of the traced operation`() async {
+            await #expect(processExitsWith: .success) {
+                let log = RequestLog()
+                LoggingSystem.bootstrap(
+                    { _, provider in RequestLogHandler(log: log, metadataProvider: provider) },
+                    metadataProvider: .init { RequestContext.id.map { ["request": .string($0)] } ?? [:] }
+                )
+                let started = TestSignal()
+                let task = RequestContext.$id.withValue("traced") {
+                    Task {
+                        try await withOperationTrace(name: "Load") {
+                            await started.signal()
+                            try await Task.sleep(for: .seconds(3600))
+                        }
+                    }
+                }
+                await started.wait()
+                RequestContext.$id.withValue("canceller") { task.cancel() }
+                _ = await task.result
+                let entries = log.entries.withLock { $0 }
+                precondition(entries.map(\.event) == ["started", "cancellationRequested", "failed"])
+                precondition(entries.allSatisfy { $0.request == "traced" })
+            }
+        }
+    #endif
 
     @Test func `failure is rethrown and values are not recorded`() async {
         enum Failure: Error { case expected }
@@ -149,4 +216,45 @@ struct OperationTracingTests {
         #expect(await recorder.events().map(\.kind) == [.started, .waitingForPermit, .permitWaitCancelled, .succeeded])
     }
 
+}
+
+private extension OperationTraceRecorder {
+    /// Cancels `task` and takes a snapshot before the recorder can receive any event about it.
+    /// Then keeps the thread busy for `duration`, which delays the report if no other thread is free.
+    func snapshotAfterCancelling(
+        _ task: Task<Void, any Error>,
+        thenBlockingFor duration: Duration = .zero
+    ) -> OperationTraceSnapshot? {
+        task.cancel()
+        let snapshot = activeOperations().first
+        let end = ContinuousClock.now + duration
+        while ContinuousClock.now < end {}
+        return snapshot
+    }
+}
+
+private enum RequestContext {
+    @TaskLocal static var id: String?
+}
+
+private final class RequestLog: Sendable {
+    let entries = Mutex<[(event: String, request: String?)]>([])
+}
+
+private struct RequestLogHandler: LogHandler {
+    let log: RequestLog
+    var metadataProvider: Logger.MetadataProvider?
+    var metadata: Logger.Metadata = [:]
+    var logLevel = Logger.Level.trace
+
+    subscript(metadataKey key: String) -> Logger.Metadata.Value? {
+        get { metadata[key] }
+        set { metadata[key] = newValue }
+    }
+
+    func log(event: LogEvent) {
+        // Metadata passed with the message takes precedence over the provider's, as in SwiftLog's own handlers.
+        let merged = (metadataProvider?.get() ?? [:]).merging(event.metadata ?? [:]) { $1 }
+        log.entries.withLock { $0.append((merged["event"]?.description ?? "", merged["request"]?.description)) }
+    }
 }

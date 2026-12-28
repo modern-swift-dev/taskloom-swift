@@ -15,7 +15,9 @@ let events = await recorder.events()
 
 Each execution has a distinct ID, source location, and elapsed duration. Nested traced operations inherit a parent ID and recorder through task-local context. Place `traced` after retry and concurrency policies to include their events within that execution. The free function `withOperationTrace(name:operation:)` also wraps ordinary async code.
 
-Tracing emits SwiftLog metadata without recording result values or error messages. Events describe start, retry, permit waiting/acquisition/cancelled waits, cancellation requests, and success or failure. A failure event leaves the original thrown error unchanged.
+Tracing emits SwiftLog metadata without recording result values or error messages. Events describe start, retry, permit waiting/acquisition/cancelled waits, cancellation requests, and success or failure. A failure event leaves the original thrown error unchanged. Waits for a permit or token are reported by `limited(by:)` and `withPermit`, not by direct calls to `AsyncSemaphore.wait()` or `RateLimiter.acquire()`.
+
+Events are listed in the order the recorder receives them. A cancellation request is delivered separately and can follow an event it caused; compare `elapsed` to order them. Its log entry carries the metadata of the traced operation, not of the code that cancelled it.
 
 `activeOperations()` returns snapshots of explicitly traced work, including its elapsed time, permit wait state, and whether cancellation was requested. It does not enumerate every Swift task. Cancellation requests do not remove work from the snapshot: an operation stays active until it actually finishes, even if it ignores cancellation.
 
