@@ -31,6 +31,13 @@ public actor RateLimiter {
         let continuation: CheckedContinuation<Void, any Error>
     }
 
+    /// A token handed to a caller that may still turn out to be cancelled before it starts its work.
+    private struct UnconfirmedToken {
+        let id: UUID
+        /// What the bucket gets back if the caller is cancelled.
+        var credit: Int128
+    }
+
     private static let largestCapacity = Int128.max / 2
 
     /// Credit accrues `rate` units per attosecond, so one token costs the period in attoseconds.
@@ -45,6 +52,8 @@ public actor RateLimiter {
     private var credit: Int128
     private var lastRefill: Duration = .zero
     private var waiters: [Waiter] = []
+    /// Oldest first. Their credit and the bucket's together never exceed the capacity.
+    private var unconfirmedTokens: [UnconfirmedToken] = []
     /// The only task that serves waiters after they have queued.
     private var drainer: Task<Void, Never>?
     private var drainGeneration = 0
@@ -91,13 +100,18 @@ public actor RateLimiter {
     /// waiters in order. A cancellation racing with acquisition returns the token before throwing.
     /// The bucket still never holds more than `burst` tokens.
     public func acquire() async throws {
+        confirmToken(try await takeToken())
+    }
+
+    /// Waits for a token, which the caller must confirm when its work starts or give back if it never does.
+    private func takeToken() async throws -> UUID {
         try Task.checkCancellation()
         refill()
-        if waiters.isEmpty, credit >= tokenCost {
-            credit -= tokenCost
-            return
-        }
         let id = UUID()
+        if waiters.isEmpty, credit >= tokenCost {
+            handOutToken(id)
+            return id
+        }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 waiters.append(Waiter(id: id, continuation: continuation))
@@ -108,9 +122,10 @@ public actor RateLimiter {
         }
         if Task.isCancelled {
             // Cancellation raced with being served.
-            returnToken()
+            giveBackToken(id)
             throw CancellationError()
         }
+        return id
     }
 
     private func cancelWaiter(_ id: UUID) {
@@ -131,8 +146,9 @@ public actor RateLimiter {
     /// Reports the wait to an enclosing trace exactly as `AsyncSemaphore.withPermit` does.
     func acquireForLimitedWork() async throws {
         await recordOperationTraceEvent(.waitingForPermit)
+        let token: UUID
         do {
-            try await acquire()
+            token = try await takeToken()
         } catch {
             await recordOperationTraceEvent(.permitWaitCancelled)
             throw error
@@ -140,9 +156,10 @@ public actor RateLimiter {
         await recordOperationTraceEvent(.acquiredPermit)
         if Task.isCancelled {
             // The work never starts.
-            returnToken()
+            giveBackToken(token)
             throw CancellationError()
         }
+        confirmToken(token)
     }
 
     private func refill() {
@@ -158,6 +175,17 @@ public actor RateLimiter {
         } else {
             credit += elapsed * rate
         }
+        // An unconfirmed token counts as if it were still in the bucket. What no longer fits is lost, as it
+        // would be in a full bucket, so giving the token back cannot let more than `burst` callers start.
+        var excess = unconfirmedTokens.reduce(credit - capacity) { $0 + $1.credit }
+        for index in unconfirmedTokens.indices {
+            guard excess > 0 else {
+                break
+            }
+            let lost = min(excess, unconfirmedTokens[index].credit)
+            unconfirmedTokens[index].credit -= lost
+            excess -= lost
+        }
     }
 
     /// The attoseconds until `missing` credit has been refilled, rounded up.
@@ -165,11 +193,21 @@ public actor RateLimiter {
         (missing + rate - 1) / rate
     }
 
-    /// Gives back a token whose caller was cancelled before it could use it. The bucket never holds more than
-    /// `burst` tokens, so the token is lost if time has filled the bucket since.
-    private func returnToken() {
+    private func handOutToken(_ id: UUID) {
+        credit -= tokenCost
+        unconfirmedTokens.append(UnconfirmedToken(id: id, credit: tokenCost))
+    }
+
+    private func confirmToken(_ id: UUID) {
+        unconfirmedTokens.removeAll { $0.id == id }
+    }
+
+    /// Gives back a token whose caller was cancelled before it could use it, or what is left of its credit.
+    private func giveBackToken(_ id: UUID) {
         refill()
-        credit = min(credit + tokenCost, capacity)
+        if let index = unconfirmedTokens.firstIndex(where: { $0.id == id }) {
+            credit += unconfirmedTokens.remove(at: index).credit
+        }
         serveReadyWaiters()
         stopDrainingIfIdle()
     }
@@ -177,8 +215,9 @@ public actor RateLimiter {
     private func serveReadyWaiters() {
         refill()
         while !waiters.isEmpty, credit >= tokenCost {
-            credit -= tokenCost
-            waiters.removeFirst().continuation.resume()
+            let waiter = waiters.removeFirst()
+            handOutToken(waiter.id)
+            waiter.continuation.resume()
         }
     }
 

@@ -165,6 +165,11 @@ import Testing
         waiter.cancel()
         await #expect(throws: CancellationError.self) { try await waiter.value }
         #expect(await limiter.waitingCount == 0)
+        // The task that serves waiters stops sleeping when nobody waits.
+        while clock.sleepingCount > 0 {
+            try Task.checkCancellation()
+            await Task.yield()
+        }
         clock.advance(by: .seconds(1))
         try await limiter.acquire()
         let afterRefill = Task { try await limiter.acquire() }
@@ -311,6 +316,33 @@ import Testing
         }
     }
 
+    @Test func `token returned after later ones were used does not exceed burst`() async throws {
+        for _ in 0 ..< 50 {
+            let clock = ManualClock()
+            let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 1, clock: clock)
+            try await limiter.acquire()
+            // At this priority, the first waiter usually resumes after the second one was served.
+            let first = Task.detached(priority: .background) { try await limiter.acquire() }
+            try await waitForWaitingCount(1, on: limiter)
+            let others = [Task { try await limiter.acquire() }, Task { try await limiter.acquire() }]
+            try await waitForWaitingCount(3, on: limiter)
+            try await clock.waitUntilSleeping()
+            clock.advance(by: .seconds(1))
+            try await waitForWaitingCount(2, on: limiter)
+            try await clock.waitUntilSleeping()
+            first.cancel()
+            clock.advance(by: .seconds(1))
+            _ = await first.result
+            while await limiter.waitingCount == 2 {
+                try Task.checkCancellation()
+                await Task.yield()
+            }
+            // The third caller needs the token of the next second.
+            #expect(await limiter.waitingCount == 1)
+            others.forEach { $0.cancel() }
+        }
+    }
+
     @Test func `limited operation cancelled before it starts returns its token`() async throws {
         let manual = ManualClock()
         let clock = ReadHookClock(base: manual)
@@ -392,7 +424,7 @@ import Testing
             for first in times.indices {
                 for last in times.indices[first...] {
                     let refilled = (times[last] - times[first]) * rate / .seconds(1)
-                    #expect(Double(last - first + 1) <= Double(burst) + refilled + 1e-9)
+                    #expect(Double(last - first + 1) <= Double(burst) + refilled + 1e-9, "burst \(burst), rate \(rate)")
                 }
             }
         }
