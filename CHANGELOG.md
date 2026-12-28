@@ -28,6 +28,9 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 - Fixed `RateLimiter` serving every waiter at the priority of the first one, which slowed down high-priority callers queued behind a low-priority one. It also no longer keeps the first waiter's task-local values alive.
 - Fixed a crash for very long timeouts and retry delays, such as `.timeout(.seconds(Int64.max))` or an uncapped exponential backoff at its maximum. They are limited to what a clock can sleep, about 146 billion years.
 - Fixed `BackoffStrategy` crashing for the highest attempt number with `.linear` and for negative ones with `.fixed`, and returning a long delay for a negative exponential base.
+- Fixed `RateLimiter` starting `burst + 1` waiters at once when a cancelled waiter returned its token after a time jump.
+- Fixed `limited(by:)` wasting a rate limiter token when the caller was cancelled just before the work started.
+- Fixed `RateLimiter` crashing for very large `burst`, `rate`, or period values, such as a `burst` of `.max`.
 
 ## 2.1.0 - 2026-12-24
 

@@ -31,6 +31,8 @@ public actor RateLimiter {
         let continuation: CheckedContinuation<Void, any Error>
     }
 
+    private static let largestCapacity = Int128.max / 2
+
     /// Credit accrues `rate` units per attosecond, so one token costs the period in attoseconds.
     /// Integer arithmetic keeps fractional tokens exact, so refills never drift.
     private let tokenCost: Int128
@@ -52,19 +54,24 @@ public actor RateLimiter {
     ///   - rate: The number of tokens added per period. Must be greater than 0.
     ///   - period: The time over which `rate` tokens are added. Must be greater than zero.
     ///   - burst: The maximum number of tokens the bucket holds, and the number it starts with. Must be greater than 0.
-    ///   - clock: The clock used to measure refills and to wait for tokens.
+    ///   - clock: The clock used to measure refills and to wait for tokens. Its `sleep` must throw only when the
+    ///     sleeping task is cancelled: the limiter tries again after any other error, without a pause.
     public init<C: Clock>(rate: Int, per period: Duration, burst: Int, clock: C) where C.Duration == Duration {
         precondition(rate > 0, "Rate must be greater than 0")
         precondition(burst > 0, "Burst must be greater than 0")
         precondition(period > .zero, "Period must be greater than zero")
         let origin = clock.now
         self.rate = Int128(rate)
-        self.tokenCost = period.attoseconds
-        self.capacity = period.attoseconds * Int128(burst)
+        // Limiting both leaves room to add a token, or a refill, without overflow. A burst too large for the
+        // capacity is unlimited in practice.
+        self.tokenCost = period.limitedToLongestWait.attoseconds
+        let (fullCapacity, overflow) = tokenCost.multipliedReportingOverflow(by: Int128(burst))
+        self.capacity = overflow ? Self.largestCapacity : min(fullCapacity, Self.largestCapacity)
         self.credit = capacity
         self.now = { origin.duration(to: clock.now) }
         self.sleep = { offset in
-            try await clock.sleep(until: origin.advanced(by: offset), tolerance: nil)
+            // Waking early is harmless: the limiter checks the time again and goes back to sleep.
+            try await clock.sleep(until: origin.advanced(by: offset.limitedToLongestWait), tolerance: nil)
         }
     }
 
@@ -82,6 +89,7 @@ public actor RateLimiter {
     /// A caller that is already cancelled throws without taking a token. Cancellation while
     /// waiting throws `CancellationError` promptly, consumes no token, and leaves the remaining
     /// waiters in order. A cancellation racing with acquisition returns the token before throwing.
+    /// The bucket still never holds more than `burst` tokens.
     public func acquire() async throws {
         try Task.checkCancellation()
         refill()
@@ -99,11 +107,8 @@ public actor RateLimiter {
             Task { await self.cancelWaiter(id) }
         }
         if Task.isCancelled {
-            // Cancellation raced with being served: return the token before throwing.
-            refill()
-            credit += tokenCost
-            serveReadyWaiters()
-            stopDrainingIfIdle()
+            // Cancellation raced with being served.
+            returnToken()
             throw CancellationError()
         }
     }
@@ -133,7 +138,11 @@ public actor RateLimiter {
             throw error
         }
         await recordOperationTraceEvent(.acquiredPermit)
-        try Task.checkCancellation()
+        if Task.isCancelled {
+            // The work never starts.
+            returnToken()
+            throw CancellationError()
+        }
     }
 
     private func refill() {
@@ -143,12 +152,26 @@ public actor RateLimiter {
             return
         }
         lastRefill = current
-        if elapsed >= capacity - credit {
-            // Since `rate` is at least 1, this fills the bucket; checking first avoids overflow after long idle periods.
+        // Comparing times first avoids overflow after long idle periods and for high rates.
+        if elapsed >= refillTime(for: capacity - credit) {
             credit = capacity
         } else {
-            credit = min(credit + elapsed * rate, capacity)
+            credit += elapsed * rate
         }
+    }
+
+    /// The attoseconds until `missing` credit has been refilled, rounded up.
+    private func refillTime(for missing: Int128) -> Int128 {
+        (missing + rate - 1) / rate
+    }
+
+    /// Gives back a token whose caller was cancelled before it could use it. The bucket never holds more than
+    /// `burst` tokens, so the token is lost if time has filled the bucket since.
+    private func returnToken() {
+        refill()
+        credit = min(credit + tokenCost, capacity)
+        serveReadyWaiters()
+        stopDrainingIfIdle()
     }
 
     private func serveReadyWaiters() {
@@ -157,7 +180,6 @@ public actor RateLimiter {
             credit -= tokenCost
             waiters.removeFirst().continuation.resume()
         }
-        credit = min(credit, capacity)
     }
 
     private func startDraining() {
@@ -189,8 +211,7 @@ public actor RateLimiter {
                 break
             }
             // Round up so the sleeper never wakes before the token is complete.
-            let wait = (tokenCost - credit + rate - 1) / rate
-            try? await sleep(lastRefill + Duration(attoseconds: wait))
+            try? await sleep(lastRefill + Duration(attoseconds: refillTime(for: tokenCost - credit)))
         }
         // A drainer stopped by cancellation may finish after its replacement has started.
         if generation == drainGeneration {

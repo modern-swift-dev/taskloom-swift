@@ -283,6 +283,121 @@ import Testing
         #expect(released == nil)
     }
 
+    @Test func `token returned after a time jump does not exceed burst`() async throws {
+        let manual = ManualClock()
+        let clock = ReadHookClock(base: manual)
+        let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 1, clock: clock)
+        try await limiter.acquire()
+        var waiters: [Task<Void, any Error>] = []
+        for index in 1 ... 4 {
+            waiters.append(Task { try await limiter.acquire() })
+            try await waitForWaitingCount(index, on: limiter)
+        }
+        try await manual.waitUntilSleeping()
+        let head = waiters[0]
+        clock.onNextReads([
+            // The limiter is about to serve the first waiter.
+            { head.cancel() },
+            // The device sleeps before that waiter resumes and returns its token.
+            { manual.advance(by: .seconds(10)) }
+        ])
+        manual.advance(by: .seconds(1))
+        await #expect(throws: CancellationError.self) { try await head.value }
+        try await waiters[1].value
+        try await manual.waitUntilSleeping()
+        #expect(await limiter.waitingCount == 2)
+        for waiter in waiters {
+            waiter.cancel()
+        }
+    }
+
+    @Test func `limited operation cancelled before it starts returns its token`() async throws {
+        let manual = ManualClock()
+        let clock = ReadHookClock(base: manual)
+        let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 1, clock: clock)
+        // The limiter reads the time in the caller's task, just before it hands out the token.
+        clock.onNextReads([{ withUnsafeCurrentTask { $0?.cancel() } }])
+        let task = Task {
+            try await AsyncOperation { Issue.record("The cancelled operation ran") }.limited(by: limiter).execute()
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+        // Would wait for a refill, on a clock that never advances, if the token were lost.
+        try await limiter.acquire()
+        #expect(manual.sleepingCount == 0)
+    }
+
+    @Test func `unlimited burst and rate can be used`() async throws {
+        let clock = ManualClock()
+        let unlimitedBurst = RateLimiter(rate: 1, per: .seconds(60), burst: .max, clock: clock)
+        let unlimitedRate = RateLimiter(rate: .max, per: .seconds(1), burst: 100, clock: clock)
+        for limiter in [unlimitedBurst, unlimitedRate] {
+            for _ in 0 ..< 50 {
+                try await limiter.acquire()
+            }
+        }
+        clock.advance(by: .seconds(20))
+        for limiter in [unlimitedBurst, unlimitedRate] {
+            for _ in 0 ..< 100 {
+                try await limiter.acquire()
+            }
+        }
+        #expect(clock.sleepingCount == 0)
+    }
+
+    @Test(arguments: [Duration.seconds(Int64.max), Duration(attoseconds: .max)])
+    func `longest period can be waited for and cancelled`(period: Duration) async throws {
+        let limiter = RateLimiter(rate: 1, per: period, burst: 2)
+        try await limiter.acquire()
+        try await limiter.acquire()
+        let waiter = Task { try await limiter.acquire() }
+        try await waitForWaitingCount(1, on: limiter)
+        // Gives the limiter time to start sleeping on the real clock.
+        for _ in 0 ..< 100 {
+            await Task.yield()
+        }
+        waiter.cancel()
+        await #expect(throws: CancellationError.self) { try await waiter.value }
+    }
+
+    @Test func `random cancellation never exceeds burst plus refill`() async throws {
+        for _ in 0 ..< 20 {
+            let clock = ManualClock()
+            let burst = Int.random(in: 1 ... 4)
+            let rate = Int.random(in: 1 ... 5)
+            let limiter = RateLimiter(rate: rate, per: .seconds(1), burst: burst, clock: clock)
+            let starts = Mutex<[Duration]>([])
+            let finished = Atomic(0)
+            let callers = (0 ..< 40).map { _ in
+                Task {
+                    defer { finished.add(1, ordering: .sequentiallyConsistent) }
+                    try await limiter.acquire()
+                    starts.withLock { $0.append(clock.now.offset) }
+                }
+            }
+            while finished.load(ordering: .sequentiallyConsistent) < callers.count {
+                // Every caller is either finished or queued, and the limiter is asleep until the next token.
+                let waiting = await limiter.waitingCount
+                guard waiting + finished.load(ordering: .sequentiallyConsistent) == callers.count,
+                      waiting == 0 || clock.sleepingCount > 0 else {
+                    try Task.checkCancellation()
+                    await Task.yield()
+                    continue
+                }
+                if Bool.random() {
+                    callers.randomElement()?.cancel()
+                }
+                clock.advance(by: .milliseconds(Int.random(in: 1 ... 900)))
+            }
+            let times = starts.withLock { $0 }.sorted()
+            for first in times.indices {
+                for last in times.indices[first...] {
+                    let refilled = (times[last] - times[first]) * rate / .seconds(1)
+                    #expect(Double(last - first + 1) <= Double(burst) + refilled + 1e-9)
+                }
+            }
+        }
+    }
+
     private func waitForWaitingCount(_ count: Int, on limiter: RateLimiter) async throws {
         while await limiter.waitingCount != count {
             try Task.checkCancellation()
@@ -337,6 +452,35 @@ private struct PriorityRecordingClock: Clock {
 
     func sleep(until deadline: ManualClock.Instant, tolerance: Duration? = nil) async throws {
         sleepPriorities.withLock { $0.append(Task.currentPriority) }
+        try await base.sleep(until: deadline)
+    }
+}
+
+/// Reads time from a `ManualClock` and runs a closure on each of the next reads, to force an interleaving.
+private struct ReadHookClock: Clock {
+    let base: ManualClock
+    private let hooks = Hooks()
+
+    private final class Hooks: Sendable {
+        let pending = Mutex<[@Sendable () -> Void]>([])
+    }
+
+    /// Runs one closure per read, just before the time is read.
+    func onNextReads(_ closures: [@Sendable () -> Void]) {
+        hooks.pending.withLock { $0 = closures }
+    }
+
+    var now: ManualClock.Instant {
+        let hook = hooks.pending.withLock { $0.isEmpty ? nil : $0.removeFirst() }
+        hook?()
+        return base.now
+    }
+
+    var minimumResolution: Duration {
+        base.minimumResolution
+    }
+
+    func sleep(until deadline: ManualClock.Instant, tolerance: Duration? = nil) async throws {
         try await base.sleep(until: deadline)
     }
 }
