@@ -11,6 +11,8 @@ swift build
 swift test
 ```
 
+CI runs on Linux only, so it never compiles the Combine code (see [ADR 0008](docs/adr/0008-ci-runs-on-linux-only.md)). Run `swift test` on macOS before merging a change to anything behind `#if canImport(Combine)`, and say so in the pull request.
+
 Keep changes focused. Add Swift Testing coverage for behavior changes, particularly cancellation, early completion, retry counts, and actor isolation. Prefer controlled continuations or synchronization over timing-sensitive sleeps. Never silence concurrency warnings or disable failing tests to get a green build.
 
 ## Documentation

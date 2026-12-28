@@ -1,6 +1,8 @@
 name: CI
 
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -16,17 +18,10 @@ jobs:
     runs-on: ubuntu-24.04
     container: swift:6.4
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Verify Swift 6.4
         run: swift --version | grep -F 'Swift version 6.4'
-      - name: Install Mint and xcbeautify
-        run: |
-          git clone --depth 1 --branch 0.18.0 https://github.com/yonaskolb/Mint.git "$RUNNER_TEMP/Mint"
-          swift build --package-path "$RUNNER_TEMP/Mint" -c release
-          mint_bin="$(swift build --package-path "$RUNNER_TEMP/Mint" -c release --show-bin-path)"
-          echo "$mint_bin" >> "$GITHUB_PATH"
-          "$mint_bin/mint" install cpisciotta/xcbeautify
       - name: Release build
-        run: swift build -c release 2>&1 | mint run --no-install cpisciotta/xcbeautify -q
+        run: swift build -c release
       - name: Release tests
-        run: swift test -c release 2>&1 | mint run --no-install cpisciotta/xcbeautify -q
+        run: swift test -c release
