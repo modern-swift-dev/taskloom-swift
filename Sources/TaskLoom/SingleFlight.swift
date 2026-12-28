@@ -57,7 +57,7 @@ public actor SingleFlight<Key: Hashable & Sendable, Value: Sendable> {
     /// If a flight for `key` is already running, `operation` is not called and this
     /// caller waits for that flight's value or error.
     ///
-    /// A flight starts with the priority of the caller that started it. On Linux and on Apple
+    /// A flight starts with the current priority of the caller that started it, including any escalation. On Linux and on Apple
     /// platforms version 26 and later, a higher-priority caller that joins raises it. On earlier
     /// versions the flight keeps its original priority.
     ///
@@ -67,7 +67,8 @@ public actor SingleFlight<Key: Hashable & Sendable, Value: Sendable> {
     /// a new flight. The operation must cooperate with cancellation to stop promptly.
     ///
     /// - Parameters:
-    ///   - key: Identifies the work to share.
+    ///   - key: Identifies the work to share. It must be equal to itself, which a floating-point NaN is not;
+    ///     such a key stops with a precondition failure.
     ///   - operation: The work to run when no flight for `key` is in progress.
     /// - Returns: The value produced by the flight.
     /// - Throws: The flight's error, or `CancellationError` if this caller is cancelled.
@@ -75,6 +76,7 @@ public actor SingleFlight<Key: Hashable & Sendable, Value: Sendable> {
         key: Key,
         _ operation: @escaping @Sendable () async throws -> Value
     ) async throws -> Value {
+        precondition(isReflexive(key), "SingleFlight: the key is not equal to itself, so its flight could never be found again.")
         let waiterID = UUID()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
@@ -83,6 +85,12 @@ public actor SingleFlight<Key: Hashable & Sendable, Value: Sendable> {
         } onCancel: {
             Task { await self.cancelWaiter(waiterID, key: key) }
         }
+    }
+
+    /// Whether `key` is equal to itself. Hashable requires it, but floating-point NaN values break the rule.
+    private func isReflexive(_ key: Key) -> Bool {
+        let copy = key
+        return key == copy
     }
 
     private func join(
@@ -114,7 +122,8 @@ public actor SingleFlight<Key: Hashable & Sendable, Value: Sendable> {
             return
         }
         let flightID = UUID()
-        let task = Task {
+        // Without an explicit priority, the task would ignore that its caller's priority has been raised.
+        let task = Task(priority: Task.currentPriority) {
             let result: Result<Value, any Error>
             do {
                 result = try await .success(RunningFlight.$id.withValue(flightID) {

@@ -197,6 +197,21 @@ import Testing
         _ = try await low.value
     }
 
+    @Test func `flight starts at the raised priority of its caller`() async throws {
+        guard #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) else {
+            return
+        }
+        let flight = SingleFlight<String, TaskPriority>()
+        let release = TestSignal()
+        let caller = Task(priority: .background) {
+            await release.wait()
+            return try await flight.run(key: "a") { Task.currentPriority }
+        }
+        caller.escalatePriority(to: .high)
+        await release.signal()
+        #expect(try await caller.value >= .high)
+    }
+
     @Test func `operation may run a different key`() async throws {
         let flight = SingleFlight<String, Int>()
         let value = try await flight.run(key: "a") {
@@ -290,6 +305,12 @@ import Testing
                         }
                     }
                 }
+            }
+        }
+
+        @Test func `key that is not equal to itself stops with precondition failure`() async {
+            await #expect(processExitsWith: .failure) {
+                _ = try? await SingleFlight<Double, Int>().run(key: .nan) { 1 }
             }
         }
 

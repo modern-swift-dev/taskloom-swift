@@ -23,6 +23,8 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 - Fixed `LatestTask` losing track of a request submitted from the cancelled operation's cancellation handler.
 - Fixed `SingleFlight` stopping with a self-join failure when a flight joined the flight that had started it but no longer waited for it.
 - Fixed `SingleFlight` using more time and memory for each flight in a long chain of operations that start the next one.
+- Fixed `SingleFlight` starting a flight at its caller's original priority when that priority had been raised.
+- `SingleFlight` stops with a precondition failure for a key that is not equal to itself, such as NaN. Previously the caller hung and could not be cancelled.
 
 ## 2.1.0 - 2026-12-24
 
