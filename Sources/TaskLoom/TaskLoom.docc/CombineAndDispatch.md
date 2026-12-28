@@ -12,7 +12,9 @@ The publisher extensions include asynchronous iteration with `iterate`, `Future.
 
 To read values from an asynchronous publisher, use its `values` sequence directly: `for try await value in publisher.values { ... }`, or `for await value in publisher.values { ... }` when `Failure == Never`. `publisher.values` is Combine's API, not a TaskLoom extension.
 
-`iterate` uses the publisher's asynchronous `values` sequence and stops when your handler returns `false`. `Future.asynchronous` starts its task when the future is created. Subscribers share its result, and the task is cancelled once every subscriber has cancelled.
+`iterate` hands every value to your handler in order and stops when it returns `false`. The handler runs in the caller's isolation, so a main-actor class or an actor can iterate a publisher it owns. Values that arrive while the handler runs are buffered without a limit, so memory grows if the handler stays slower than the publisher. Combine's `values` requests one value at a time instead, which suits endless on-demand publishers, but subjects and notifications drop what they send between requests.
+
+`Future.asynchronous` starts its task when the future is created. Subscribers share its result, and the task is cancelled once every subscriber has cancelled.
 
 Task cancellation can be stored with other Combine subscriptions through `eraseToAnyCancellable()`. Releasing the token requests cancellation of the wrapped task; the task still needs to cooperate. Task groups have no such token, because it could outlive the group; call `cancelAll()` inside the group's closure instead.
 

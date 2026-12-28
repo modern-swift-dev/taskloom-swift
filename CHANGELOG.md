@@ -4,9 +4,15 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 
 ## Unreleased
 
+### Changed
+
+- `Publisher.iterate` buffers values that arrive while its handler is running, without a limit. It now asks the publisher for unlimited demand; use Combine's `values` for endless publishers that produce values on demand.
+
 ### Fixed
 
 - Fixed a crash when the publisher returned by `Future.asynchronous` was subscribed to or cancelled off the main actor, including through `subscribeOnHigh()` and its siblings.
+- Fixed `Publisher.iterate` losing values that subjects and notifications sent while the handler was running.
+- Fixed `Publisher.iterate` not compiling when a main-actor class or an actor called it on its own publisher. The handler now runs in the caller's isolation.
 
 ## 2.1.0 - 2026-12-24
 
