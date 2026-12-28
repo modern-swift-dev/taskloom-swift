@@ -137,6 +137,26 @@ struct OperationTracingTests {
         #expect(await recorder.events().isEmpty)
     }
 
+    @Test func `cancellation is visible as soon as the operation is reported as started`() async throws {
+        let recorder = OperationTraceRecorder(recordsEvents: true)
+        let snapshot = Mutex<OperationTraceSnapshot?>(nil)
+        let task = Task {
+            try await withOperationTrace(name: "Cancelled at start", recorder: recorder) {}
+        }
+        // The predicate runs in the traced task, while the recorder handles the event.
+        _ = try await recorder.waitForEvent { event in
+            guard event.kind == .started else {
+                return false
+            }
+            withUnsafeCurrentTask { $0?.cancel() }
+            snapshot.withLock { $0 = recorder.assumeIsolated { $0.activeOperations().first } }
+            return true
+        }
+        try await task.value
+        #expect(snapshot.withLock { $0?.cancellationRequested } == true)
+        #expect(await recorder.events().map(\.kind) == [.started, .cancellationRequested, .succeeded])
+    }
+
     @Test func `cancelled milestone wait does not hang`() async {
         let recorder = OperationTraceRecorder()
         let task = Task {

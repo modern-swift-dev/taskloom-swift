@@ -190,8 +190,10 @@ public actor OperationTraceRecorder {
 
 private final class OperationTraceContext: Sendable {
     private struct State: Sendable {
+        var started = false
         var finished = false
-        var cancellation: Task<Void, Never>?
+        var cancellation: OperationTraceEvent?
+        var cancellationReport: Task<Void, Never>?
     }
 
     private let state = Mutex(State())
@@ -219,6 +221,15 @@ private final class OperationTraceContext: Sendable {
         self.parentID = parentID
     }
 
+    /// Reports the start, and then a cancellation that was requested before it.
+    func start() async {
+        await emit(.started)
+        state.withLock { state in
+            state.started = true
+            state.cancellationReport = state.cancellation.map(reportCancellation)
+        }
+    }
+
     func emit(_ kind: OperationTraceEvent.Kind) async {
         await recorder.record(event(kind), of: self, metadata: [:])
     }
@@ -232,21 +243,29 @@ private final class OperationTraceContext: Sendable {
             guard !state.finished, state.cancellation == nil else {
                 return
             }
-            // This runs wherever the task is cancelled. Take the time now, and log with the operation's
-            // metadata rather than the canceller's task-local values.
+            // Take the time now. The recorder ignores events of an operation it has not seen start.
             let event = event(.cancellationRequested)
-            state.cancellation = Task.detached {
-                await self.recorder.record(event, of: self, metadata: self.loggingMetadata)
+            state.cancellation = event
+            if state.started {
+                state.cancellationReport = reportCancellation(event)
             }
         }
     }
 
-    func finish(_ kind: OperationTraceEvent.Kind) async {
-        let cancellation = state.withLock { state in
-            state.finished = true
-            return state.cancellation
+    /// Cancellation is requested in any task, so this logs with the operation's metadata rather than the
+    /// canceller's task-local values.
+    private func reportCancellation(_ event: OperationTraceEvent) -> Task<Void, Never> {
+        Task.detached {
+            await self.recorder.record(event, of: self, metadata: self.loggingMetadata)
         }
-        await cancellation?.value
+    }
+
+    func finish(_ kind: OperationTraceEvent.Kind) async {
+        let cancellationReport = state.withLock { state in
+            state.finished = true
+            return state.cancellationReport
+        }
+        await cancellationReport?.value
         await emit(kind)
     }
 }
@@ -270,9 +289,10 @@ public func withOperationTrace<Success: Sendable>(
         name: name, source: .init(file: file, function: function, line: line),
         recorder: recorder ?? parent?.recorder ?? OperationTraceRecorder(), parentID: parent?.id
     )
-    await context.emit(.started)
     return try await OperationTracing.$context.withValue(context) {
         try await withTaskCancellationHandler {
+            // Cancellation may be requested as soon as the start is visible.
+            await context.start()
             do {
                 let result = try await operation()
                 await context.finish(.succeeded)
