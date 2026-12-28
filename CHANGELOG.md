@@ -19,6 +19,7 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 - Fixed `AsyncOperationSerialQueue` sometimes running an operation that was cancelled, by its caller or by `cancelAll()`, just before it started.
 - Fixed `AsyncOperationSerialQueue` stopping with a re-entrancy failure on an unrelated queue, when a task created inside an operation outlived its queue and a new queue reused its memory address.
 - Corrected the documented ordering of `AsyncOperationSerialQueue`: call order is kept only between calls of equal priority.
+- Fixed `LatestTask` losing track of a request submitted from the cancelled operation's cancellation handler.
 
 ## 2.1.0 - 2026-12-24
 

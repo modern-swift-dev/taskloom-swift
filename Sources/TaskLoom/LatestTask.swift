@@ -33,7 +33,10 @@ public final class LatestTask {
         operation: @escaping @Sendable () async throws -> Output,
         onCompletion: @escaping @MainActor @Sendable (Result<Output, any Error>) -> Void
     ) -> Task<Void, Never> {
-        cancel()
+        // A cancellation handler may submit a request of its own, which this one replaces as well.
+        while isRunning {
+            cancel()
+        }
         let generation = Generation()
         self.generation = generation
         let task = Task { @MainActor [weak self] in
@@ -64,8 +67,10 @@ public final class LatestTask {
 
     /// Invalidates pending delivery and requests cancellation of the current work.
     public func cancel() {
+        let cancelled = task
         generation = nil
-        task?.cancel()
         task = nil
+        // Runs the operation's cancellation handlers, which may submit a new request, so it must come last.
+        cancelled?.cancel()
     }
 }
