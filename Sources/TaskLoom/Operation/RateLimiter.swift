@@ -166,7 +166,9 @@ public actor RateLimiter {
         }
         drainGeneration += 1
         let generation = drainGeneration
-        drainer = Task { await self.drain(generation) }
+        // This task serves every waiter, so it must not take on the priority or keep the task-local values
+        // of the one that happened to queue first.
+        drainer = Task.detached(priority: .high) { await self.drain(generation) }
     }
 
     /// Keeps a drainer only while waiters are queued, so a new head always starts a drainer with a fresh due time.

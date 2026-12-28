@@ -1,3 +1,4 @@
+import Synchronization
 import TaskLoom
 import TaskLoomTesting
 import Testing
@@ -238,6 +239,50 @@ import Testing
         #expect(kinds.filter { $0 != .cancellationRequested } == [.started, .waitingForPermit, .permitWaitCancelled, .failed])
     }
 
+    @Test func `low priority first waiter does not lower the priority of serving the others`() async throws {
+        let manual = ManualClock()
+        let clock = PriorityRecordingClock(base: manual)
+        let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 1, clock: clock)
+        try await limiter.acquire()
+        let first = Task.detached(priority: .low) { try await limiter.acquire() }
+        try await waitForWaitingCount(1, on: limiter)
+        let second = Task.detached(priority: .high) { try await limiter.acquire() }
+        try await waitForWaitingCount(2, on: limiter)
+        for waiter in [first, second] {
+            try await manual.waitUntilSleeping()
+            manual.advance(by: .seconds(1))
+            try await waiter.value
+        }
+        let priorities = clock.sleepPriorities.withLock { $0 }
+        #expect(priorities.count == 2)
+        #expect(priorities.allSatisfy { $0 >= .high })
+    }
+
+    @Test func `task local values of a finished waiter are released while others wait`() async throws {
+        let clock = ManualClock()
+        let limiter = RateLimiter(rate: 1, per: .seconds(1), burst: 1, clock: clock)
+        try await limiter.acquire()
+        weak var released: RequestContext?
+        var second: Task<Void, any Error>?
+        defer { second?.cancel() }
+        do {
+            let context = RequestContext()
+            released = context
+            let first = RequestContext.$current.withValue(context) { Task { try await limiter.acquire() } }
+            try await waitForWaitingCount(1, on: limiter)
+            second = Task { try await limiter.acquire() }
+            try await waitForWaitingCount(2, on: limiter)
+            first.cancel()
+            _ = await first.result
+        }
+        #expect(await limiter.waitingCount == 1)
+        // The first task's own storage may be freed just after its result is available.
+        for _ in 0 ..< 10000 where released != nil {
+            await Task.yield()
+        }
+        #expect(released == nil)
+    }
+
     private func waitForWaitingCount(_ count: Int, on limiter: RateLimiter) async throws {
         while await limiter.waitingCount != count {
             try Task.checkCancellation()
@@ -261,5 +306,37 @@ private struct LateWakingClock: Clock {
 
     func sleep(until deadline: ManualClock.Instant, tolerance: Duration? = nil) async throws {
         try await base.sleep(until: deadline.advanced(by: Self.lag))
+    }
+}
+
+/// Stands for a value, such as a trace context, that a caller carries in its task-local storage.
+private final class RequestContext: Sendable {
+    @TaskLocal static var current: RequestContext?
+}
+
+/// Records the priority of each task that sleeps on it.
+private struct PriorityRecordingClock: Clock {
+    let base: ManualClock
+    let sleepPriorities = PriorityLog()
+
+    final class PriorityLog: Sendable {
+        private let priorities = Mutex<[TaskPriority]>([])
+
+        func withLock<Value: Sendable>(_ body: (inout [TaskPriority]) -> Value) -> Value {
+            priorities.withLock { body(&$0) }
+        }
+    }
+
+    var now: ManualClock.Instant {
+        base.now
+    }
+
+    var minimumResolution: Duration {
+        base.minimumResolution
+    }
+
+    func sleep(until deadline: ManualClock.Instant, tolerance: Duration? = nil) async throws {
+        sleepPriorities.withLock { $0.append(Task.currentPriority) }
+        try await base.sleep(until: deadline)
     }
 }

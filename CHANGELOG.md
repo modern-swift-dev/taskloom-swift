@@ -25,6 +25,7 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 - Fixed `SingleFlight` using more time and memory for each flight in a long chain of operations that start the next one.
 - Fixed `SingleFlight` starting a flight at its caller's original priority when that priority had been raised.
 - `SingleFlight` stops with a precondition failure for a key that is not equal to itself, such as NaN. Previously the caller hung and could not be cancelled.
+- Fixed `RateLimiter` serving every waiter at the priority of the first one, which slowed down high-priority callers queued behind a low-priority one. It also no longer keeps the first waiter's task-local values alive.
 
 ## 2.1.0 - 2026-12-24
 
