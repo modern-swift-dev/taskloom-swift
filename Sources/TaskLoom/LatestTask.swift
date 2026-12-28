@@ -28,6 +28,8 @@ public final class LatestTask {
     /// not delivered. The operation must cooperate with cancellation to stop its
     /// work promptly. The returned handle can be awaited to observe completion.
     /// Avoid capturing this coordinator strongly in long-running operations.
+    ///
+    /// Replacing a request runs its cancellation handlers. A request that one of them submits is replaced as well.
     @discardableResult
     public func submit<Output: Sendable>(
         operation: @escaping @Sendable () async throws -> Output,
@@ -66,6 +68,9 @@ public final class LatestTask {
     }
 
     /// Invalidates pending delivery and requests cancellation of the current work.
+    ///
+    /// This runs the cancellation handlers of that work. If one of them submits a new request, that request
+    /// becomes the current one and is not cancelled, so ``isRunning`` can still be `true` afterwards.
     public func cancel() {
         let cancelled = task
         generation = nil

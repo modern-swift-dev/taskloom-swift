@@ -12,8 +12,9 @@
         ///
         /// Values that arrive while the handler is running are buffered without a limit, so none are lost.
         /// Memory use grows for as long as the handler is slower than the publisher. For the same reason the
-        /// publisher receives unlimited demand: use Combine's `values` sequence instead when the publisher
-        /// is endless and produces values on demand, or when only the values requested one by one should be produced.
+        /// publisher receives unlimited demand. An endless publisher that sends its values while being subscribed
+        /// to, such as `(0...).publisher`, never returns. Use Combine's `values` sequence for those, or when only
+        /// the values requested one by one should be produced.
         ///
         /// - Parameter over: Receives each value. Return `false` to stop.
         nonisolated(nonsending) func iterate(_ over: nonisolated(nonsending) (Self.Output) async -> Bool) async {
@@ -42,8 +43,9 @@
         ///
         /// Values that arrive while the handler is running are buffered without a limit, so none are lost.
         /// Memory use grows for as long as the handler is slower than the publisher. For the same reason the
-        /// publisher receives unlimited demand: use Combine's `values` sequence instead when the publisher
-        /// is endless and produces values on demand, or when only the values requested one by one should be produced.
+        /// publisher receives unlimited demand. An endless publisher that sends its values while being subscribed
+        /// to, such as `(0...).publisher`, never returns. Use Combine's `values` sequence for those, or when only
+        /// the values requested one by one should be produced.
         ///
         /// - Parameter over: Receives each value. Return `false` to stop.
         /// - Throws: The publisher's failure, or any error thrown by the handler.

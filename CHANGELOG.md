@@ -4,10 +4,13 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 
 ## Unreleased
 
+### Breaking
+
+- `Publisher.iterate` buffers values that arrive while its handler is running, without a limit. It now asks the publisher for unlimited demand; an endless publisher that sends its values while being subscribed to, such as `(0...).publisher`, never returns, even if the handler returns `false`. Use Combine's `values` for those.
+- `Publishers.timer` fires on the main run loop by default instead of the run loop of the thread that creates it. If you run your own background run loop, pass it explicitly as `runLoop:`.
+
 ### Changed
 
-- `Publisher.iterate` buffers values that arrive while its handler is running, without a limit. It now asks the publisher for unlimited demand; use Combine's `values` for endless publishers that produce values on demand.
-- `Publishers.timer` fires on the main run loop by default instead of the run loop of the thread that creates it. If you run your own background run loop, pass it explicitly as `runLoop:`.
 - `SingleFlight` stops with a precondition failure when flights of one instance would wait for each other in a cycle, such as two operations that run each other's keys. Previously they hung and their keys stayed blocked, even after every caller had cancelled. A self-join that passes through a second `SingleFlight` instance is no longer detected.
 
 ### Fixed
@@ -28,7 +31,7 @@ All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic 
 - Fixed `RateLimiter` serving every waiter at the priority of the first one, which slowed down high-priority callers queued behind a low-priority one. It also no longer keeps the first waiter's task-local values alive.
 - Fixed a crash for very long timeouts and retry delays, such as `.timeout(.seconds(Int64.max))` or an uncapped exponential backoff at its maximum. They are limited to what a clock can sleep, about 146 billion years.
 - Fixed `BackoffStrategy` crashing for the highest attempt number with `.linear` and for negative ones with `.fixed`, and returning a long delay for a negative exponential base.
-- Fixed `RateLimiter` starting `burst + 1` waiters at once when a cancelled waiter returned its token after a time jump.
+- Fixed `RateLimiter` starting `burst + 1` waiters at once when a cancelled waiter returned its token after time had already refilled it.
 - Fixed `limited(by:)` wasting a rate limiter token when the caller was cancelled just before the work started.
 - Fixed `RateLimiter` crashing for very large `burst`, `rate`, or period values, such as a `burst` of `.max`.
 - Fixed `AsyncOperation.timeout` sometimes replacing the operation's own value or error with `CancellationError` when the caller was cancelled before the deadline.

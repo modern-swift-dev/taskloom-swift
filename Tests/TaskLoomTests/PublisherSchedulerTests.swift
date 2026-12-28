@@ -19,13 +19,27 @@
             #expect(received == 2)
         }
 
+        @Test @MainActor func `timer created on the main thread ticks until cancelled`() async {
+            var ticks = 0
+            let timer = Publishers.timer(0.01).sink { _ in ticks += 1 }
+            while ticks < 2 {
+                await Task.yield()
+            }
+            timer.cancel()
+            let ticksWhenCancelled = ticks
+            // A second timer shows that the run loop kept firing timers.
+            for await _ in Publishers.timer(0.01).prefix(3).values {}
+            #expect(ticks == ticksWhenCancelled)
+        }
+
         @Test func `timer created on a dispatch queue ticks`() async {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 DispatchQueue(label: "timer").async {
                     let subscription = SubscriptionBox()
                     subscription.value = Publishers.timer(0.01).first().sink { _ in
-                        subscription.value = nil
-                        continuation.resume()
+                        withExtendedLifetime(subscription) {
+                            continuation.resume()
+                        }
                     }
                 }
             }
@@ -60,6 +74,7 @@
     }
 
     /// Keeps a subscription alive until its first value has arrived.
+    /// Safe to share because `value` is set once and never read: the closure of the subscription only retains the box.
     private final class SubscriptionBox: @unchecked Sendable {
         var value: AnyCancellable?
     }

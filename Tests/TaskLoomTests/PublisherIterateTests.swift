@@ -141,9 +141,22 @@
             #expect(await owner.collect() == [1, 2])
         }
 
+        @Test func `actors can iterate their own publishers that may fail`() async throws {
+            let owner = SubjectOwner()
+            #expect(try await owner.collectThrowing() == [1, 2])
+            let model = Model()
+            #expect(try await model.collectThrowing() == [1, 2])
+        }
+
         @Test func `stopping cancels the upstream subscription once`() async {
             struct Failure: Error {}
             var cancellations = 0
+            await CurrentValueSubject<Int, Never>(1)
+                .handleEvents(receiveCancel: { cancellations += 1 })
+                .iterate { _ in false }
+            #expect(cancellations == 1)
+
+            cancellations = 0
             let subject = CurrentValueSubject<Int, any Error>(1)
             let publisher = subject.handleEvents(receiveCancel: { cancellations += 1 })
 
@@ -187,6 +200,16 @@
             }
         }
 
+        func collectThrowing() async throws -> [Int] {
+            let subject = CurrentValueSubject<Int, any Error>(1)
+            try await subject.iterate { value in
+                self.received.append(value)
+                subject.send(value + 1)
+                return value < 2
+            }
+            return received
+        }
+
         func waitUntilSubscribed() async {
             // `collect` subscribes before it first suspends.
             while !isSubscribed {
@@ -197,12 +220,22 @@
 
     private actor SubjectOwner {
         private let subject = CurrentValueSubject<Int, Never>(1)
+        private let failingSubject = CurrentValueSubject<Int, any Error>(1)
         private var received: [Int] = []
 
         func collect() async -> [Int] {
             await subject.iterate { value in
                 self.received.append(value)
                 self.subject.send(value + 1)
+                return value < 2
+            }
+            return received
+        }
+
+        func collectThrowing() async throws -> [Int] {
+            try await failingSubject.iterate { value in
+                self.received.append(value)
+                self.failingSubject.send(value + 1)
                 return value < 2
             }
             return received
