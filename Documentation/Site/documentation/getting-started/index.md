@@ -29,7 +29,7 @@ The package has a second product, `TaskLoomTesting`, for your [test target](/doc
 
 ## Compose and execute
 
-An `AsyncOperation` holds work that can fail. It is lazy: nothing runs until you call `execute()`. `map` changes the result.
+An `AsyncOperation` holds work that can fail. It is lazy: nothing runs until you call `execute()`. Each call runs the work again. `map` changes the result.
 
 ```swift
 import TaskLoom
