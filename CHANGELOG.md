@@ -2,7 +2,7 @@
 
 All notable changes to TaskLoom are documented here. TaskLoom follows [Semantic Versioning](https://semver.org): breaking changes ship only in major releases, with 1.1.0 as the one exception noted below. Each is listed under **Breaking** with its replacement. Decisions behind breaking changes are recorded in [`docs/adr/`](docs/adr/).
 
-## Unreleased
+## 3.0.0 - 2026-12-30
 
 ### Breaking
 

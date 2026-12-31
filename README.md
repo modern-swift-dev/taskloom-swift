@@ -11,7 +11,7 @@ TaskLoom requires Swift 6.4 or newer, and supports iOS 18, macOS 15, tvOS 18, wa
 Add the package:
 
 ```swift title="Package.swift"
-.package(url: "https://github.com/modern-swift-dev/taskloom-swift.git", from: "2.1.0")
+.package(url: "https://github.com/modern-swift-dev/taskloom-swift.git", from: "3.0.0")
 ```
 
 Add the product to your target:
