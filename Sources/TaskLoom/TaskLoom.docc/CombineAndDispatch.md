@@ -22,7 +22,7 @@ Task cancellation can be stored with other Combine subscriptions through `eraseT
 
 Scheduler helpers such as `receiveOnMain()` select a Dispatch queue. Helpers other than the main-queue ones create a serial queue with the named quality of service, so values arrive in order. Each call creates its own queue; subscribers of the same returned publisher share it, so a slow one delays the others. Scheduler selection does not provide a compiler-checked main-actor guarantee. Use an explicit actor hop when crossing into actor-isolated code.
 
-`Notification.Name` conveniences include posting through `NotificationCenter.default` and creating a publisher on Combine platforms. These preserve NotificationCenter's delivery behavior; they do not add actor isolation or automatically move notifications to another queue.
+`Notification.Name` conveniences include posting through `NotificationCenter.default` and creating a publisher. Both are available only where Combine is. These preserve NotificationCenter's delivery behavior; they do not add actor isolation or automatically move notifications to another queue.
 
 ## Dispatch conveniences
 

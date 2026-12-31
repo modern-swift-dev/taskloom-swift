@@ -4,13 +4,32 @@ Understand policy ordering and cooperative cancellation before composing work.
 
 ## Policy order
 
-Modifiers wrap the operation built so far. `.retry(3).timeout(.seconds(5))` gives the whole sequence a five-second timeout. `.timeout(.seconds(5)).retry(3)` gives each attempt its own timeout. The retry count includes the initial attempt and must be positive.
+Modifiers wrap the operation built so far, so their order changes what they do: `.timeout(.seconds(5)).retry(3)` limits each attempt, and `.retry(3).timeout(.seconds(5))` limits all attempts together. [The order of policies](https://modern-swift-dev.github.io/docs/taskloom-swift/documentation/policy-order/) shows both orders and the other modifiers. The retry count includes the initial attempt and must be positive.
 
 ``BackoffStrategy`` provides constant, linear, exponential, jittered exponential, and custom delays. Exhausted retries throw `AsyncOperationError.maxRetriesExceeded`, preserving the last error. Cancellation is checked before each attempt and before backoff. Cancellation errors never retry.
 
-Pass a `decide:` closure that returns a ``RetryDecision`` for each failure: `.stop` rethrows the error unchanged, `.retry` waits for the backoff delay, and `.retry(after:)` waits exactly that duration instead, for example a server's `Retry-After`. Delays are slept on the `clock:` you inject, if any. Exhausting every attempt throws `maxRetriesExceeded` whatever the closure returns, and `decide` is never called for cancellation.
+Pass a `decide:` closure that returns a ``RetryDecision`` for each failure: `.stop` rethrows the error unchanged, `.retry` waits for the backoff delay, and `.retry(after:)` waits exactly that duration instead, for example a server's `Retry-After`. Delays are slept on the `clock:` you inject, if any. When the last attempt fails and the closure does not return `.stop`, the operation throws `maxRetriesExceeded`. `decide` is never called for cancellation.
+
+The samples on this page use these names from an app:
 
 ```swift
+import TaskLoom
+
+struct RateLimited: Error { let retryAfter: Duration }
+struct NotFound: Error {}
+
+struct API: Sendable {
+    func fetchUser(_ id: Int) async throws -> String { "User \(id)" }
+}
+
+func fetchPosts(_ user: String) -> AsyncOperation<[String]> {
+    AsyncOperation { ["First post by \(user)"] }
+}
+```
+
+```swift
+let api = API()
+let id = 1
 let user = try await AsyncOperation { try await api.fetchUser(id) }
     .retry(3, backoff: .exponential(base: .milliseconds(100)), decide: { error in
         switch error {
@@ -20,6 +39,7 @@ let user = try await AsyncOperation { try await api.fetchUser(id) }
         }
     })
     .execute()
+print(user)
 ```
 
 ## Cooperative timeouts
@@ -28,10 +48,14 @@ Timeouts race work against a sleeping child task. The losing child is cancelled,
 
 A timed-out operation throws `AsyncOperationError.timedOut`, whether the timeout was a duration or a deadline. `timeout(_:)` measures its duration from the start of each execution. `timeout(until:)` takes an absolute deadline instead, so several steps can share one cut-off:
 
+<!-- separate example -->
+
 ```swift
+let fetchUser = AsyncOperation { try await API().fetchUser(1) }
 let deadline = ContinuousClock.now + .seconds(10)
 let user = try await fetchUser.timeout(until: deadline).execute()
 let posts = try await fetchPosts(user).timeout(until: deadline).execute()
+print(posts)
 ```
 
 A deadline that has already passed times out immediately, without starting the work.

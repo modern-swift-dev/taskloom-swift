@@ -9,7 +9,7 @@ TVOS_DESTINATION ?= platform=tvOS Simulator,name=Apple TV 4K (4th generation),OS
 WATCHOS_DESTINATION ?= platform=watchOS Simulator,name=Apple Watch Series 12 (46mm),OS=27.3
 VISIONOS_DESTINATION ?= platform=visionOS Simulator,name=Apple Vision Pro,OS=27.3
 
-.PHONY: test test-swift test-macos test-linux test-ios test-tvos test-watchos test-visionos test-apple documentation
+.PHONY: test test-swift test-macos test-linux test-ios test-tvos test-watchos test-visionos test-apple documentation test-documentation-samples
 
 test test-swift test-macos:
 	swift test
@@ -38,6 +38,9 @@ test-apple:
 
 documentation:
 	bash scripts/build-documentation.sh
+
+test-documentation-samples:
+	python3 scripts/test-documentation-samples.py
 
 .PHONY: setup format lint
 

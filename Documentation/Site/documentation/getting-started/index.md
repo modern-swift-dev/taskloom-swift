@@ -1,60 +1,80 @@
 ---
-title: "Getting started \u00b7 TaskLoom"
-description: "Composable task orchestration for Swift concurrency, with Combine and Dispatch utilities."
+title: "Getting started"
+description: "Add TaskLoom to a package and run a first operation."
+group: Start
+order: 1
 ---
 
-Installation
+<a id="your-first-operation"></a>
 
-# Your first operation.
+# Getting started
 
-TaskLoom requires Swift 6.4. Apple deployment targets start at iOS 18, macOS 15, tvOS 18, watchOS 11, and visionOS 2. The portable concurrency surface also supports Linux.
+Add the package, run an operation, and handle its errors.
 
 ## Add the package
 
-Add this dependency to your Swift package, or enter the repository URL in Xcode's package dependency dialog.
+Add this dependency to your package, or enter the repository URL in Xcode's package dependency dialog:
 
-```swift
+```swift title="Package.swift"
 .package(url: "https://github.com/modern-swift-dev/taskloom-swift.git", from: "{{version}}")
 ```
 
-Add the library product to your target's dependencies:
+Add the product to your target:
 
-```swift
+```swift title="Package.swift"
 .product(name: "TaskLoom", package: "taskloom-swift")
 ```
 
+The package has a second product, `TaskLoomTesting`, for your [test target](/docs/taskloom-swift/documentation/testing-with-manual-clock/).
+
 ## Compose and execute
+
+An `AsyncOperation` holds work that can fail. It is lazy: nothing runs until you call `execute()`. `map` changes the result.
 
 ```swift
 import TaskLoom
+import Testing
 
-let value = try await AsyncOperation.just(21)
+let answer = try await AsyncOperation.just(21)
     .map { $0 * 2 }
     .execute()
+#expect(answer == 42)
 ```
 
-The operation is lazy. `map` transforms its result, and `execute` starts it. Use `AsyncTask` for closures that cannot throw.
+For work that cannot fail, use [`AsyncTask`](/docs/taskloom-swift/api/taskloom/documentation/taskloom/asynctask/).
 
 ## Retry and time out
 
-Most real work can fail or hang. Wrap it in an operation, then add the policies you need:
+Most real work can fail or hang. This server fails on the first call:
 
 ```swift
-import Foundation
 import TaskLoom
 
-func loadPage(_ url: URL) -> AsyncOperation<Data> {
-    AsyncOperation { try await URLSession.shared.data(from: url).0 }
-        .retry(3, backoff: .exponential(base: .milliseconds(200)))
-        .timeout(.seconds(10))
+struct Unavailable: Error {}
+
+actor Server {
+    private var calls = 0
+
+    func greeting() throws -> String {
+        calls += 1
+        if calls == 1 {
+            throw Unavailable()
+        }
+        return "Hello"
+    }
 }
 ```
 
-On Linux, also `import FoundationNetworking` to use `URLSession`.
+Wrap the call in an operation and add the policies that you need:
 
-`retry(3)` means three attempts in total, including the first. The waits here are 200 ms and then 400 ms.
+```swift
+let server = Server()
+let greeting = AsyncOperation { try await server.greeting() }
+    .timeout(.seconds(10))
+    .retry(3, backoff: .exponential(base: .milliseconds(200)))
+```
 
-Order matters, because each modifier wraps what comes before it. Here one 10-second timeout covers all attempts and waits. Put `timeout` before `retry` to give each attempt its own limit instead.
+`retry(3)` means at most three attempts, including the first. The waits between them are 200 ms and then 400 ms. Each attempt has 10 seconds, because `timeout` comes before `retry`. The [order of policies](/docs/taskloom-swift/documentation/policy-order/) decides this.
 
 ## Handle the result
 
@@ -62,21 +82,37 @@ Order matters, because each modifier wraps what comes before it. Here one 10-sec
 
 ```swift
 do {
-    let data = try await loadPage(url).execute()
-    print("Loaded \(data.count) bytes")
-} catch AsyncOperationError.timedOut {
-    print("The server took too long")
+    print(try await greeting.execute())
 } catch let AsyncOperationError.maxRetriesExceeded(attempts, lastError) {
     print("Gave up after \(attempts) attempts: \(lastError)")
 }
 ```
 
-This snippet belongs in a throwing function: an error that matches neither case, such as `CancellationError`, passes to the caller.
+If the last attempt ran out of time, `lastError` is `AsyncOperationError.timedOut`. Other errors, such as `CancellationError`, go to the caller.
 
-A timeout asks the work to cancel and then waits for it to stop. Code that ignores cancellation can run past the limit.
+## Wrap your own call
 
-## Choose the next guide
+A function can return an operation, so every caller gets the same policies. This one uses `URLSession`, which needs `FoundationNetworking` on Linux:
 
-See [examples](/docs/taskloom-swift/examples/) for bounded concurrency, rate limits, shared requests, and tests that control time.
+```swift
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import TaskLoom
 
-Learn about [retry and timeout ordering](/docs/taskloom-swift/api/taskloom/documentation/taskloom/cancellationandretries/), or explore [task ownership and lifetimes](/docs/taskloom-swift/api/taskloom/documentation/taskloom/tasklifetimes/). Combine helpers are available only where Combine can be imported.
+func download(_ url: URL) -> AsyncOperation<Data> {
+    AsyncOperation { try await URLSession.shared.data(from: url).0 }
+        .timeout(.seconds(10))
+        .retry(3, backoff: .exponential(base: .milliseconds(200)))
+}
+```
+
+<a id="choose-the-next-guide"></a>
+
+## Next steps
+
+- [The order of policies](/docs/taskloom-swift/documentation/policy-order/)
+- [Retry and time out an operation](/docs/taskloom-swift/documentation/retries-and-timeouts/)
+- [Limit concurrency and request rate](/docs/taskloom-swift/documentation/concurrency-and-rate-limits/)
+- [Share duplicate requests](/docs/taskloom-swift/documentation/shared-requests/)

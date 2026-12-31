@@ -1,42 +1,21 @@
 ---
-title: "Documentation \u00b7 TaskLoom"
-description: "Composable task orchestration for Swift concurrency, with Combine and Dispatch utilities."
+title: "Documentation"
+description: "This page has moved. The sidebar lists every TaskLoom guide."
+moved: true
 ---
 
-Guides and reference
+<a id="content"></a>
+<a id="work-with-taskloom"></a>
 
-# Work with TaskLoom.
+# Documentation
 
-Start with a small operation, then choose the policies and platform bridges your application needs.
+The sidebar now lists every guide and API reference:
 
-## [Getting started](/docs/taskloom-swift/documentation/getting-started/)
-
-Install the package and execute your first operation.
-
-## [Examples](/docs/taskloom-swift/examples/)
-
-Short answers to common tasks, including tests that control time.
-
-## [Cancellation and retries](/docs/taskloom-swift/api/taskloom/documentation/taskloom/cancellationandretries/)
-
-Policy ordering, cooperative deadlines, first-completion races, and fallback behavior.
-
-## [Task lifetimes](/docs/taskloom-swift/api/taskloom/documentation/taskloom/tasklifetimes/)
-
-Main-actor helpers, explicit ownership, and serial queues.
-
-## [Combine and Dispatch](/docs/taskloom-swift/api/taskloom/documentation/taskloom/combineanddispatch/)
-
-Publisher bridges, scheduler helpers, cancellation tokens, and platform availability.
-
-## [API reference](/docs/taskloom-swift/api/taskloom/documentation/taskloom/)
-
-DocC documentation generated from the same checkout as this website.
-
-## [Testing API reference](/docs/taskloom-swift/api/taskloom-testing/documentation/taskloomtesting/)
-
-`ManualClock` from the `TaskLoomTesting` product.
-
-## [Contributing](https://github.com/modern-swift-dev/taskloom-swift/blob/main/CONTRIBUTING.md)
-
-Build, test, and improve the documentation locally.
+- <a id="getting-started"></a>[Getting started](/docs/taskloom-swift/documentation/getting-started/)
+- <a id="examples"></a>Examples: [Retry and time out an operation](/docs/taskloom-swift/documentation/retries-and-timeouts/) and the other guides
+- <a id="cancellation-and-retries"></a>[Cancellation and retries](/docs/taskloom-swift/api/taskloom/documentation/taskloom/cancellationandretries/)
+- <a id="task-lifetimes"></a>[Task lifetimes](/docs/taskloom-swift/api/taskloom/documentation/taskloom/tasklifetimes/)
+- <a id="combine-and-dispatch"></a>[Combine and Dispatch](/docs/taskloom-swift/api/taskloom/documentation/taskloom/combineanddispatch/)
+- <a id="api-reference"></a>[TaskLoom API reference](/docs/taskloom-swift/api/taskloom/documentation/taskloom/)
+- <a id="testing-api-reference"></a>[TaskLoomTesting API reference](/docs/taskloom-swift/api/taskloom-testing/documentation/taskloomtesting/)
+- <a id="contributing"></a>[Contributing](https://github.com/modern-swift-dev/taskloom-swift/blob/main/CONTRIBUTING.md)

@@ -17,9 +17,13 @@ Keep changes focused. Add Swift Testing coverage for behavior changes, particula
 
 ## Documentation
 
-Public APIs should explain their actor isolation, cancellation behavior, and ownership requirements. Put conceptual guides in `Sources/TaskLoom/TaskLoom.docc`.
+Public APIs should explain their actor isolation, cancellation behavior, and ownership requirements.
 
-The [central documentation repository](https://github.com/modern-swift-dev/docs) owns Astro, the shared theme, and website/API generation. It builds from `main` daily and on manual runs. Edit page Markdown in `Documentation/Site/` and keep DocC catalogs beside the module sources. See the [docs README](https://github.com/modern-swift-dev/docs/blob/main/README.md) for local build and preview commands. Do not commit generated HTML to this repository.
+The guides are Markdown files in [Documentation/Site](Documentation/Site), and the conceptual articles are in `Sources/TaskLoom/TaskLoom.docc`. The [central documentation repository](https://github.com/modern-swift-dev/docs) builds both, with the API reference, into the website. Its README explains how guides are organized and how to preview them. A change appears on the website after the next release of this package. Do not commit generated HTML to this repository.
+
+The README of this repository only introduces the package. Put everything else in a guide.
+
+Run `make test-documentation-samples` after changing a page or an API. It compiles and runs every Swift sample of the README, the guides, and the DocC articles. Each page is one test target. A sample with a type or a function stays at the top level. The other samples of a page form one test, in order, so a sample can use what the page showed before it. Put `<!-- separate example -->` above a sample that starts over, and `<!-- not compiled: reason -->` above one that is not code to run. Samples titled `Package.swift` are skipped. CI runs on Linux, which has no Combine. Put a sample that needs Combine inside `#if canImport(Combine)`, and run the check on macOS.
 
 `make documentation` creates a zipped TaskLoom archive for release automation. Run it on macOS with Xcode selected to include Apple-only APIs.
 

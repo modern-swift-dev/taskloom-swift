@@ -4,7 +4,7 @@ Build a reusable asynchronous operation and choose the policies that surround it
 
 ## Installation
 
-TaskLoom requires Swift 6.4 or newer. Add `https://github.com/modern-swift-dev/taskloom-swift.git` using Swift Package Manager, starting from version 2.1.0, and add the `TaskLoom` product to your target. Use `import TaskLoom` in source files.
+TaskLoom requires Swift 6.4 or newer. Add `https://github.com/modern-swift-dev/taskloom-swift.git` using Swift Package Manager, and add the `TaskLoom` product to your target. Use `import TaskLoom` in source files.
 
 ## Compose an operation
 
@@ -19,6 +19,7 @@ let operation = AsyncOperation {
 .timeout(.seconds(2))
 
 let result = try await operation.execute()
+print(result)
 ```
 
 ``AsyncOperation`` accepts a sendable asynchronous closure and returns a sendable result. Every execution runs the closure again. Use ``AsyncTask`` for work that returns a value without throwing. Its timeout takes a default value because failure is not part of its result type.
@@ -33,12 +34,19 @@ Share an ``AsyncSemaphore`` between operations and apply `limited(by:)` to each 
 
 Share a ``RateLimiter`` to cap how often work starts, such as ten requests per second:
 
+<!-- separate example -->
+
+```swift
+func fetchUser(_ id: Int) async throws -> String { "User \(id)" }
+```
+
 ```swift
 let limiter = RateLimiter(rate: 10, per: .seconds(1), burst: 10)
 
-let user = try await AsyncOperation { try await api.fetchUser(id) }
+let user = try await AsyncOperation { try await fetchUser(1) }
     .limited(by: limiter)
     .execute()
+print(user)
 ```
 
 The limiter is a token bucket. It starts full with `burst` tokens, refills continuously at `rate / period`, and never holds more than `burst`. Each execution takes one token with `acquire()`, waiting when none is available. Tokens are consumed rather than released, so a rate limiter bounds starts, not simultaneous work; combine it with an ``AsyncSemaphore`` when you need both. Waiters are served in arrival order, and a later caller never takes a token ahead of an earlier waiter. A cancelled waiter throws `CancellationError` without consuming a token. Inject a clock with `init(rate:per:burst:clock:)`, for example `ManualClock` in tests. As with the semaphore, applying `limited(by:)` to an `AsyncTask` returns an `AsyncOperation`, and traced operations report the wait as `waitingForPermit`.

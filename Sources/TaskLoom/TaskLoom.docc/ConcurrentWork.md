@@ -4,10 +4,28 @@ Bound batch processing, share duplicate requests, and prevent outdated requests 
 
 ## Bound a collection transform
 
+The samples on this page use these names from an app:
+
 ```swift
+import TaskLoom
+
+struct User: Identifiable, Sendable { let id: Int }
+struct Profile: Sendable {}
+
+struct API: Sendable {
+    func fetchProfile(_ id: User.ID) async throws -> Profile { Profile() }
+}
+
+func makeThumbnail(for photo: String) async throws -> String { "Small \(photo)" }
+func searchService(_ query: String) async throws -> [String] { [query] }
+```
+
+```swift
+let photos = ["beach.jpg", "forest.jpg"]
 let thumbnails = try await photos.concurrentMap(maxConcurrency: 4) {
     try await makeThumbnail(for: $0)
 }
+print(thumbnails)
 ```
 
 The limit must be positive. The result preserves input order, including optional values, while at most four child tasks execute transforms. Failure cancels remaining children; parent cancellation stops further scheduling. Structured concurrency still waits for children to finish, so transforms must cooperate with cancellation.
@@ -18,12 +36,17 @@ When each element only performs work and produces no result, use `concurrentForE
 
 Use `SingleFlight` when several callers may ask for the same thing at once:
 
+<!-- separate example -->
+
 ```swift
+let api = API()
+let userID = 1
 let profiles = SingleFlight<User.ID, Profile>()
 
 let profile = try await profiles.run(key: userID) {
     try await api.fetchProfile(userID)
 }
+print(profile)
 ```
 
 The first caller for a key starts a flight. Callers that arrive while it runs wait for the same result, and their closures are not called. When the flight finishes, the key is cleared and every waiter receives the same value or the same error. Nothing is cached, so the next call starts a new flight. Different keys run independently.
